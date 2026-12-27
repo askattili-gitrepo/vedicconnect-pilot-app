@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 import httpx
 
 APP_DIR = Path(__file__).parent
-STATIC_DIR = APP_DIR / "static"
+STATIC_DIR = APP_DIR.parent / "static"
 
 app = FastAPI(title="VedicConnect Pilot API", version="0.2.0")
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
