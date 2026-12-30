@@ -40,6 +40,15 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 .small{font-size:12px;color:var(--muted)}.sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 @media(min-width:620px){.dialog-backdrop{align-items:center}.dialog{border-radius:22px}.cards{grid-template-columns:repeat(3,1fr)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
+
+/* Persistent in-app companion launcher */
+.companion-dock{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));z-index:15;display:flex;align-items:center;gap:9px;max-width:calc(100vw - 28px);border:1px solid #f0d6a9;border-radius:999px;padding:8px 15px 8px 9px;background:var(--navy);color:#fff;box-shadow:0 8px 28px #17243b45;transition:transform .2s ease,box-shadow .2s ease}
+.companion-dock:hover{transform:translateY(-2px);box-shadow:0 12px 32px #17243b55}
+.companion-orb{width:42px;height:42px;flex:0 0 auto;border-radius:50%;display:grid;place-items:center;background:var(--gold);color:#26334c;font-size:21px;box-shadow:0 0 0 4px #e0ad5c24}
+.companion-label{text-align:left;line-height:1.2}.companion-label strong{display:block;font-size:13px}.companion-label span{display:block;font-size:11px;color:#e9dfce;margin-top:3px}
+.companion-dock:focus-visible{outline:3px solid var(--focus);outline-offset:4px}
+@media(prefers-reduced-motion:no-preference){.companion-orb{animation:companionGlow 3s ease-in-out infinite}@keyframes companionGlow{0%,100%{box-shadow:0 0 0 3px #e0ad5c20}50%{box-shadow:0 0 0 7px #e0ad5c12}}}
+@media(max-width:420px){.companion-label span{display:none}.companion-dock{padding-right:12px}}
 </style>
 </head>
 <body>
@@ -68,6 +77,12 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 </main>
 <footer>VedicConnect · A community for knowledge, connection and tradition</footer>
 </div>
+
+
+<button class="companion-dock" id="companionDock" type="button" aria-haspopup="dialog" aria-controls="sahayakDialog" aria-label="Open Vedic Sahayak, your in-app companion">
+  <span class="companion-orb" aria-hidden="true">ॐ</span>
+  <span class="companion-label"><strong>Vedic Sahayak</strong><span>Here whenever you need</span></span>
+</button>
 
 <div class="dialog-backdrop" id="dialogBackdrop">
 <section class="dialog" id="sahayakDialog" role="dialog" aria-modal="true" aria-labelledby="dialogTitle" aria-describedby="dialogHelp" tabindex="-1">
@@ -108,6 +123,7 @@ function setStatus(text,kind){status.textContent=text;status.className='status'+
 function openDialog(question){returnFocus=document.activeElement;backdrop.classList.add('open');dialog.focus();if(question)prompt.value=question;setStatus('Ready. Press Start listening, or type your question.');}
 function closeDialog(){stopListening();if('speechSynthesis'in window)window.speechSynthesis.cancel();backdrop.classList.remove('open');if(returnFocus)returnFocus.focus();}
 openButton.addEventListener('click',()=>openDialog());
+document.getElementById('companionDock').addEventListener('click',()=>openDialog());
 closeButton.addEventListener('click',closeDialog);
 backdrop.addEventListener('click',e=>{if(e.target===backdrop)closeDialog()});
 document.addEventListener('keydown',e=>{if(!backdrop.classList.contains('open'))return;if(e.key==='Escape'){closeDialog();return;}if(e.key==='Tab'){const els=dialog.querySelectorAll('button:not(:disabled),textarea,select');const first=els[0],last=els[els.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}});
