@@ -361,3 +361,121 @@ def database_health():
     except Exception:
         logger.exception("Database health check failed.")
         raise HTTPException(status_code=503, detail="Database connection is unavailable.")
+
+
+# Public founding-community registration. New applicants remain pending until administrator approval.
+from fastapi import Header
+from pydantic import field_validator
+
+class RegistrationRequest(BaseModel):
+    full_name: str = Field(min_length=2, max_length=160)
+    email: str = Field(min_length=5, max_length=254)
+    mobile: Optional[str] = Field(default=None, max_length=32)
+    member_type: str = Field(default="family", max_length=20)
+    preferred_language: str = Field(default="en", max_length=8)
+    consent: bool
+
+    @field_validator("email")
+    @classmethod
+    def validate_email(cls, value: str) -> str:
+        value = value.strip().lower()
+        if not re.fullmatch(r"[^@\\s]+@[^@\\s]+\\.[^@\\s]+", value):
+            raise ValueError("Enter a valid email address.")
+        return value
+
+    @field_validator("member_type")
+    @classmethod
+    def validate_member_type(cls, value: str) -> str:
+        if value not in {"family", "purohit", "elderly"}:
+            raise ValueError("Choose a valid membership category.")
+        return value
+
+    @field_validator("preferred_language")
+    @classmethod
+    def validate_language(cls, value: str) -> str:
+        if value not in {"en", "te", "hi"}:
+            raise ValueError("Choose a supported language.")
+        return value
+
+
+@app.post("/api/register", status_code=201)
+def register_member(req: RegistrationRequest):
+    if not req.consent:
+        raise HTTPException(status_code=400, detail="Consent is required to register.")
+    if SessionLocal is None:
+        raise HTTPException(status_code=503, detail="Registration is temporarily unavailable.")
+    with SessionLocal() as session:
+        existing = session.scalar(select(Member).where(Member.email == req.email))
+        if existing:
+            raise HTTPException(status_code=409, detail="This email is already registered. Please contact VedicConnect support.")
+        now = datetime.now(timezone.utc)
+        member = Member(
+            full_name=req.full_name.strip(),
+            email=req.email,
+            mobile=(req.mobile or "").strip() or None,
+            member_type=req.member_type,
+            preferred_language=req.preferred_language,
+            status="pending",
+            created_at=now,
+        )
+        session.add(member)
+        session.flush()
+        session.add(Membership(
+            member_id=member.id,
+            plan_code="founding_complimentary",
+            status="pending",
+            starts_at=now,
+            expires_at=now + timedelta(days=30),
+            payment_status="not_applicable",
+        ))
+        session.commit()
+        return {"status": "pending", "message": "Thank you for registering. Your application is awaiting review."}
+
+
+def require_admin(authorization: Optional[str]) -> None:
+    expected = os.getenv("VEDICCONNECT_ADMIN_TOKEN")
+    if not expected:
+        raise HTTPException(status_code=503, detail="Administrator access is not configured.")
+    supplied = authorization or ""
+    if not supplied.startswith("Bearer ") or supplied[7:] != expected:
+        raise HTTPException(status_code=401, detail="Administrator authentication required.")
+
+
+@app.get("/api/admin/members")
+def admin_members(authorization: Optional[str] = Header(default=None)):
+    require_admin(authorization)
+    if SessionLocal is None:
+        raise HTTPException(status_code=503, detail="Database is not configured.")
+    with SessionLocal() as session:
+        rows = session.execute(select(Member).order_by(Member.created_at.desc()).limit(200)).scalars().all()
+        return {"members": [{
+            "id": row.id, "full_name": row.full_name, "email": row.email,
+            "mobile": row.mobile, "member_type": row.member_type,
+            "preferred_language": row.preferred_language, "status": row.status,
+            "created_at": row.created_at.isoformat()
+        } for row in rows]}
+
+
+@app.post("/api/admin/members/{member_id}/approve")
+def approve_member(member_id: int, authorization: Optional[str] = Header(default=None)):
+    require_admin(authorization)
+    if SessionLocal is None:
+        raise HTTPException(status_code=503, detail="Database is not configured.")
+    with SessionLocal() as session:
+        member = session.get(Member, member_id)
+        if member is None:
+            raise HTTPException(status_code=404, detail="Member not found.")
+        if member.status == "active":
+            return {"status": "active", "message": "Member is already active."}
+        now = datetime.now(timezone.utc)
+        member.status = "active"
+        membership = session.scalar(select(Membership).where(Membership.member_id == member.id).order_by(Membership.id.desc()))
+        if membership is None:
+            membership = Membership(member_id=member.id, plan_code="founding_complimentary", status="active", starts_at=now, expires_at=now + timedelta(days=30), payment_status="not_applicable")
+            session.add(membership)
+        else:
+            membership.status = "active"
+            membership.starts_at = now
+            membership.expires_at = now + timedelta(days=30)
+        session.commit()
+        return {"status": "active", "message": "Member approved with 30 days complimentary access."}
