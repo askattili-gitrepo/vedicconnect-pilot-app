@@ -62,10 +62,7 @@ function renderMembers(){
   const access=m.status==='active'?'Until '+expiry+' · '+m.days_remaining+' day(s) left':m.status==='expired'?'Expired '+expiry:m.status==='pending'?'Starts on approval':'—';
   tr.innerHTML='<td><strong>'+safe(m.full_name)+'</strong><br><span class="muted">'+safe(m.email||'No email')+'</span></td><td>'+safe(m.member_type)+'</td><td>'+safe(({te:'Telugu',en:'English',hi:'Hindi'})[m.preferred_language]||m.preferred_language)+'</td><td><span class="pill '+safe(m.status)+'">'+safe(m.status)+'</span></td><td>'+safe(access)+'</td><td><div class="actions"></div></td>';
   const actions=tr.querySelector('.actions');
-  if(m.status==='pending'){
-   const a=document.createElement('button');a.className='btn gold';a.textContent='Approve';a.addEventListener('click',()=>changeStatus(m.id,'approve'));actions.appendChild(a);
-   const r=document.createElement('button');r.className='btn danger';r.textContent='Reject';r.addEventListener('click',()=>changeStatus(m.id,'reject'));actions.appendChild(r);
-  }else actions.textContent='—';
+  const review=document.createElement('button');review.className='btn light';review.textContent='Review';review.addEventListener('click',()=>{window.location.href='/admin/subscriber/'+m.id;});actions.appendChild(review);
   body.appendChild(tr);
  });
 }
