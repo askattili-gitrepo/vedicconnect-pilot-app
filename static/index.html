@@ -139,7 +139,7 @@ async function loadNityaWelcome(){
   const vtitle=document.createElement('strong');vtitle.textContent='Dharma reflection · '+w.reflection.reference;vtitle.style.display='block';vtitle.style.marginTop='10px';panel.appendChild(vtitle);
   const verse=document.createElement('p');verse.textContent=w.reflection.text;panel.appendChild(verse);
   const meaning=document.createElement('p');meaning.textContent=w.reflection.meaning;panel.appendChild(meaning);
-  const speak=document.createElement('button');speak.type='button';speak.className='control gold';speak.textContent='Hear today’s welcome';speak.addEventListener('click',()=>prepareCloudAudio(w.spoken_text,preferred==='te'?'te-IN':preferred==='hi'?'hi-IN':'en-IN'));panel.appendChild(speak);
+  const welcomeLanguage=w.language||preferred;const welcomeLocale=welcomeLanguage==='te'?'te-IN':welcomeLanguage==='hi'?'hi-IN':'en-IN';const speak=document.createElement('button');speak.type='button';speak.className='control gold';speak.textContent='Hear today’s welcome';speak.addEventListener('click',()=>prepareCloudAudio(w.spoken_text,welcomeLocale));panel.appendChild(speak);
  }catch(e){panel.textContent='Namaskaram 🙏 Your daily Dharma welcome is temporarily unavailable. Please continue with Vedic Sahayak.';}
 }
 function closeDialog(){stopListening();if('speechSynthesis'in window)window.speechSynthesis.cancel();backdrop.classList.remove('open');if(returnFocus)returnFocus.focus();}
@@ -234,7 +234,7 @@ document.getElementById('testVoice').addEventListener('click',()=>{
  prepareCloudAudio(sample,lang);
 });
 document.getElementById('voiceChoice').addEventListener('change',updateVoiceHelp);
-language.addEventListener('change',updateVoiceHelp);
+language.addEventListener('change',()=>{updateVoiceHelp();if(backdrop.classList.contains('open')){setStatus('Updating your welcome in the selected language…');loadNityaWelcome().then(()=>setStatus('Your welcome is ready in the selected language.'));}});
 if('speechSynthesis'in window){refreshVoices();window.speechSynthesis.onvoiceschanged=refreshVoices;setTimeout(refreshVoices,500);setTimeout(refreshVoices,1500)}else{document.getElementById('voiceHelp').textContent='This browser does not provide speech synthesis.'}
 document.getElementById('readAloud').addEventListener('click',()=>prepareCloudAudio(lastReply,targetSpeechLanguage()));
 document.getElementById('pauseSpeech').addEventListener('click',()=>{const player=document.getElementById('cloudAudio');if(player.paused)player.play().catch(()=>setStatus('Tap Play in the audio player to resume.','error'));else player.pause();});
