@@ -9,6 +9,9 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from datetime import date, datetime, timedelta, timezone
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, String, create_engine, select
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
 logger = logging.getLogger("vedicconnect.tts")
 
@@ -259,3 +262,123 @@ async def nitya_dharma_welcome(req: WelcomeRequest):
         },
         "spoken_text": " ".join([content["greeting"], content["wish"], content["panchang_unavailable"], content["verse"], content["meaning"], content["reference"]])
     }
+
+
+# PostgreSQL persistence. The URL is supplied only through the DATABASE_URL secret.
+def normalise_database_url(raw_url: str) -> str:
+    url = raw_url.strip()
+    if url.startswith("postgres://"):
+        url = "postgresql+psycopg://" + url[len("postgres://"):]
+    elif url.startswith("postgresql://") and "+psycopg" not in url:
+        url = "postgresql+psycopg://" + url[len("postgresql://"):]
+    return url
+
+
+DATABASE_URL = os.getenv("DATABASE_URL")
+engine = None
+SessionLocal = None
+if DATABASE_URL:
+    engine = create_engine(
+        normalise_database_url(DATABASE_URL),
+        pool_pre_ping=True,
+        pool_size=3,
+        max_overflow=2,
+        pool_recycle=1800,
+    )
+    SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class Member(Base):
+    __tablename__ = "members"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    full_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    email: Mapped[Optional[str]] = mapped_column(String(254), unique=True, nullable=True)
+    mobile: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
+    member_type: Mapped[str] = mapped_column(String(40), nullable=False, default="family")
+    preferred_language: Mapped[str] = mapped_column(String(8), nullable=False, default="en")
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="active")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+
+
+class Membership(Base):
+    __tablename__ = "memberships"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    member_id: Mapped[int] = mapped_column(ForeignKey("members.id", ondelete="CASCADE"), nullable=False, index=True)
+    plan_code: Mapped[str] = mapped_column(String(40), nullable=False, default="founding_complimentary")
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="active")
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    payment_status: Mapped[str] = mapped_column(String(24), nullable=False, default="not_applicable")
+
+
+@app.on_event("startup")
+def initialise_database():
+    if engine is None or SessionLocal is None:
+        logger.warning("DATABASE_URL is not configured; database-backed features are unavailable.")
+        return
+    try:
+        Base.metadata.create_all(bind=engine)
+        founder_name = os.getenv("FOUNDING_MEMBER_NAME", "Sai Kumar Attili").strip()
+        with SessionLocal() as session:
+            existing = session.scalar(select(Member).where(Member.full_name == founder_name, Member.member_type == "founding"))
+            if existing is None:
+                now = datetime.now(timezone.utc)
+                member = Member(
+                    full_name=founder_name,
+                    member_type="founding",
+                    preferred_language="en",
+                    status="active",
+                    created_at=now,
+                )
+                session.add(member)
+                session.flush()
+                session.add(Membership(
+                    member_id=member.id,
+                    plan_code="founding_complimentary",
+                    status="active",
+                    starts_at=now,
+                    expires_at=now + timedelta(days=30),
+                    payment_status="not_applicable",
+                ))
+                session.commit()
+    except Exception:
+        logger.exception("Database initialisation failed.")
+        raise
+
+
+@app.get("/api/db/health")
+def database_health():
+    if engine is None:
+        raise HTTPException(status_code=503, detail="Database is not configured.")
+    try:
+        with engine.connect() as connection:
+            connection.exec_driver_sql("SELECT 1")
+        return {"status": "ok", "database": "connected"}
+    except Exception:
+        logger.exception("Database health check failed.")
+        raise HTTPException(status_code=503, detail="Database connection is unavailable.")
+
+
+@app.get("/api/membership/founding-status")
+def founding_member_status():
+    if SessionLocal is None:
+        raise HTTPException(status_code=503, detail="Database is not configured.")
+    with SessionLocal() as session:
+        member = session.scalar(select(Member).where(Member.member_type == "founding").order_by(Member.id))
+        if member is None:
+            return {"founding_member": "not_registered"}
+        membership = session.scalar(
+            select(Membership).where(Membership.member_id == member.id).order_by(Membership.id.desc())
+        )
+        return {
+            "founding_member": "registered",
+            "member_name": member.full_name,
+            "membership_status": membership.status if membership else "not_set",
+            "plan": membership.plan_code if membership else None,
+            "expires_at": membership.expires_at.isoformat() if membership else None,
+            "payment_status": membership.payment_status if membership else None,
+        }
