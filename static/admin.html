@@ -13,7 +13,7 @@
 <header class="top"><strong>VedicConnect · Admin</strong><span>Founding community management</span></header>
 <main class="wrap">
 <section class="panel">
-<h1>Administrator dashboard</h1><p class="muted">Sign in with the administrator token configured securely in your Render environment. The token is held in this page's memory only and is not saved in browser storage.</p>
+<h1>Administrator dashboard</h1><p class="muted">Secure Super Admin access · Sai Kumar Attili</p>
 <div class="auth"><input id="token" type="password" autocomplete="current-password" placeholder="Administrator token" aria-label="Administrator token"><button class="btn gold" id="connect">Sign in</button><button class="btn light hidden" id="logout">Sign out</button></div>
 <div class="notice" id="notice" role="status" aria-live="polite">Dashboard data is protected. Only an authenticated administrator can view or change registrations.</div>
 </section>
@@ -35,11 +35,11 @@
 </main>
 <script>
 (()=>{
-let adminToken='',members=[];
+let members=[];
 const el=id=>document.getElementById(id);
 function message(t,error=false){el('notice').textContent=t;el('notice').className='notice'+(error?' error':'')}
 async function api(path,options={}){
- const r=await fetch(path,{...options,headers:{'Authorization':'Bearer '+adminToken,'Content-Type':'application/json',...(options.headers||{})}});
+ const r=await fetch(path,{...options,credentials:'same-origin',headers:{'Content-Type':'application/json','X-Requested-With':'VedicConnectAdmin',...(options.headers||{})}});
  let data={};try{data=await r.json()}catch(e){}
  if(!r.ok)throw new Error(data.detail||'Request failed ('+r.status+').');
  return data;
@@ -71,7 +71,7 @@ async function load(){
  message('Loading secure dashboard…');
  const d=await api('/api/admin/dashboard');
  const s=d.summary;el('total').textContent=s.total_registrations;el('pending').textContent=s.pending;el('active').textContent=s.active;el('expired').textContent=s.expired;el('rejected').textContent=s.rejected;
- members=d.members||[];renderChart(d.analytics_30d||[]);renderMembers();el('dashboard').classList.remove('hidden');el('logout').classList.remove('hidden');el('connect').classList.add('hidden');el('token').disabled=true;message('Signed in. Dashboard refreshed successfully.');
+ members=d.members||[];renderChart(d.analytics_30d||[]);renderMembers();el('dashboard').classList.remove('hidden');el('logout').classList.remove('hidden');el('loginBox').classList.add('hidden');el('setupBox').classList.add('hidden');const me=await api('/api/admin/me');el('adminIdentity').textContent='Signed in as '+me.admin.full_name+' · '+me.admin.email+' · '+me.admin.role;message('Signed in. Dashboard refreshed successfully.');
 }
 async function changeStatus(id,action){
  const verb=action==='approve'?'approve':'reject';
@@ -79,10 +79,11 @@ async function changeStatus(id,action){
  try{const d=await api('/api/admin/members/'+id+'/'+action,{method:'POST'});message(d.message||'Registration updated.');await load();}
  catch(e){message(e.message,true)}
 }
-el('connect').addEventListener('click',async()=>{const t=el('token').value.trim();if(!t){message('Enter the administrator token.',true);return;}adminToken=t;try{await load();el('token').value='';}catch(e){adminToken='';message(e.message,true)}});
-el('logout').addEventListener('click',()=>{adminToken='';members=[];el('token').disabled=false;el('token').value='';el('dashboard').classList.add('hidden');el('logout').classList.add('hidden');el('connect').classList.remove('hidden');message('Signed out.');});
+el('setup').addEventListener('click',async()=>{try{const setup_token=el('setupToken').value;const password=el('setupPassword').value;if(password.length<12)throw new Error('Choose a password of at least 12 characters.');await api('/api/admin/setup',{method:'POST',body:JSON.stringify({setup_token,full_name:'Sai Kumar Attili',email:'askattili@gmail.com',password})});el('setupToken').value='';el('setupPassword').value='';el('setupBox').classList.add('hidden');message('Super Admin account created. Please sign in.');}catch(e){message(e.message,true)}});
+el('connect').addEventListener('click',async()=>{try{await api('/api/admin/login',{method:'POST',body:JSON.stringify({email:el('email').value,password:el('password').value})});el('password').value='';await load();}catch(e){message(e.message,true)}});
+el('logout').addEventListener('click',async()=>{try{await api('/api/admin/logout',{method:'POST'});}catch(e){}members=[];el('dashboard').classList.add('hidden');el('logout').classList.add('hidden');el('loginBox').classList.remove('hidden');el('adminIdentity').textContent='';message('Signed out.');});
 el('refresh').addEventListener('click',()=>load().catch(e=>message(e.message,true)));
-el('search').addEventListener('input',renderMembers);el('filter').addEventListener('change',renderMembers);
+el('search').addEventListener('input',renderMembers);el('filter').addEventListener('change',renderMembers);api('/api/admin/me').then(()=>load()).catch(()=>{});
 })();
 </script>
 </body></html>
