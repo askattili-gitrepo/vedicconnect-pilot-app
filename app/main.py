@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from datetime import date, datetime, timedelta, timezone
-from sqlalchemy import Boolean, Date, DateTime, ForeignKey, String, create_engine, select
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, String, create_engine, select, inspect, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
 logger = logging.getLogger("vedicconnect.tts")
@@ -299,6 +299,7 @@ class Member(Base):
     __tablename__ = "members"
     id: Mapped[int] = mapped_column(primary_key=True)
     full_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    registration_ref: Mapped[Optional[str]] = mapped_column(String(32), unique=True, nullable=True, index=True)
     email: Mapped[Optional[str]] = mapped_column(String(254), unique=True, nullable=True)
     mobile: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
     member_type: Mapped[str] = mapped_column(String(40), nullable=False, default="family")
@@ -363,6 +364,10 @@ def require_admin(request: Request) -> SuperAdmin:
         return admin
 
 
+def make_registration_ref() -> str:
+    return "VC-" + datetime.now(timezone.utc).strftime("%Y%m%d") + "-" + secrets.token_hex(4).upper()
+
+
 @app.on_event("startup")
 def initialise_database():
     if engine is None or SessionLocal is None:
@@ -370,13 +375,22 @@ def initialise_database():
         return
     try:
         Base.metadata.create_all(bind=engine)
+        member_columns = {column["name"] for column in inspect(engine).get_columns("members")}
+        with engine.begin() as connection:
+            if "registration_ref" not in member_columns:
+                connection.execute(text("ALTER TABLE members ADD COLUMN registration_ref VARCHAR(32)"))
+            connection.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_members_registration_ref ON members (registration_ref)"))
         founder_name = os.getenv("FOUNDING_MEMBER_NAME", "Sai Kumar Attili").strip()
         with SessionLocal() as session:
+            legacy_members = session.execute(select(Member).where(Member.registration_ref.is_(None))).scalars().all()
+            for legacy_member in legacy_members:
+                legacy_member.registration_ref = make_registration_ref()
             existing = session.scalar(select(Member).where(Member.full_name == founder_name, Member.member_type == "founding"))
             if existing is None:
                 now = datetime.now(timezone.utc)
                 member = Member(
                     full_name=founder_name,
+                    registration_ref=make_registration_ref(),
                     member_type="founding",
                     preferred_language="en",
                     status="active",
@@ -459,6 +473,7 @@ def register_member(req: RegistrationRequest):
         now = datetime.now(timezone.utc)
         member = Member(
             full_name=req.full_name.strip(),
+            registration_ref=make_registration_ref(),
             email=req.email,
             mobile=(req.mobile or "").strip() or None,
             member_type=req.member_type,
@@ -477,7 +492,7 @@ def register_member(req: RegistrationRequest):
             payment_status="not_applicable",
         ))
         session.commit()
-        return {"status": "pending", "message": "Thank you for registering. Your application is awaiting review."}
+        return {"status": "pending", "registration_ref": member.registration_ref, "message": "Thank you for registering. Your application is awaiting review."}
 
 
 class AdminSetupRequest(BaseModel):
@@ -559,7 +574,7 @@ def admin_members(request: Request):
     with SessionLocal() as session:
         rows = session.execute(select(Member).order_by(Member.created_at.desc()).limit(200)).scalars().all()
         return {"members": [{
-            "id": row.id, "full_name": row.full_name, "email": row.email,
+            "id": row.id, "registration_ref": row.registration_ref, "full_name": row.full_name, "email": row.email,
             "mobile": row.mobile, "member_type": row.member_type,
             "preferred_language": row.preferred_language, "status": row.status,
             "created_at": row.created_at.isoformat()
@@ -611,6 +626,7 @@ def admin_member_detail(member_id: int, request: Request):
         return {
             "member": {
                 "id": member.id,
+                "registration_ref": member.registration_ref,
                 "full_name": member.full_name,
                 "email": member.email,
                 "mobile": member.mobile,
@@ -667,6 +683,7 @@ def admin_dashboard_data(request: Request):
                 days_remaining = max(0, (expires_at - now).days)
             result.append({
                 "id": member.id,
+                "registration_ref": member.registration_ref,
                 "full_name": member.full_name,
                 "email": member.email,
                 "member_type": member.member_type,
