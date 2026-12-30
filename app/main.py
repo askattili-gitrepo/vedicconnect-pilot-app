@@ -591,6 +591,42 @@ def approve_member(member_id: int, request: Request):
         return {"status": "active", "message": "Member approved with 30 days complimentary access."}
 
 
+@app.get("/admin/subscriber/{member_id}")
+def admin_subscriber_review_page(member_id: int):
+    return FileResponse(STATIC_DIR / "subscriber-review.html")
+
+
+@app.get("/api/admin/members/{member_id}")
+def admin_member_detail(member_id: int, request: Request):
+    require_admin(request)
+    if SessionLocal is None:
+        raise HTTPException(status_code=503, detail="Database is not configured.")
+    with SessionLocal() as session:
+        member = session.get(Member, member_id)
+        if member is None:
+            raise HTTPException(status_code=404, detail="Subscriber not found.")
+        membership = session.scalar(
+            select(Membership).where(Membership.member_id == member.id).order_by(Membership.id.desc())
+        )
+        return {
+            "member": {
+                "id": member.id,
+                "full_name": member.full_name,
+                "email": member.email,
+                "mobile": member.mobile,
+                "member_type": member.member_type,
+                "preferred_language": member.preferred_language,
+                "status": membership.status if membership else member.status,
+                "created_at": member.created_at.isoformat(),
+                "plan_code": membership.plan_code if membership else None,
+                "membership_status": membership.status if membership else None,
+                "starts_at": membership.starts_at.isoformat() if membership else None,
+                "expires_at": membership.expires_at.isoformat() if membership else None,
+                "payment_status": membership.payment_status if membership else None
+            }
+        }
+
+
 @app.get("/admin")
 def admin_dashboard_page():
     return FileResponse(STATIC_DIR / "admin.html")
