@@ -361,24 +361,3 @@ def database_health():
     except Exception:
         logger.exception("Database health check failed.")
         raise HTTPException(status_code=503, detail="Database connection is unavailable.")
-
-
-@app.get("/api/membership/founding-status")
-def founding_member_status():
-    if SessionLocal is None:
-        raise HTTPException(status_code=503, detail="Database is not configured.")
-    with SessionLocal() as session:
-        member = session.scalar(select(Member).where(Member.member_type == "founding").order_by(Member.id))
-        if member is None:
-            return {"founding_member": "not_registered"}
-        membership = session.scalar(
-            select(Membership).where(Membership.member_id == member.id).order_by(Membership.id.desc())
-        )
-        return {
-            "founding_member": "registered",
-            "member_name": member.full_name,
-            "membership_status": membership.status if membership else "not_set",
-            "plan": membership.plan_code if membership else None,
-            "expires_at": membership.expires_at.isoformat() if membership else None,
-            "payment_status": membership.payment_status if membership else None,
-        }
