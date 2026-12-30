@@ -185,3 +185,77 @@ async def text_to_speech(req: TTSRequest):
     except httpx.RequestError as exc:
         logger.warning("Azure TTS request error for region %s (%s)", speech_region, type(exc).__name__)
         raise HTTPException(status_code=502, detail=f"Azure Speech network request failed ({type(exc).__name__}). Check Render outbound connectivity and the region.")
+
+
+# Nitya Dharma Welcome: curated content and a provider-neutral Panchang contract.
+# Panchang values are deliberately withheld until a licensed Drik provider is configured.
+from datetime import date
+from zoneinfo import ZoneInfo
+
+class WelcomeRequest(BaseModel):
+    language: str = Field(default="auto", max_length=10)
+    location: Optional[str] = Field(default=None, max_length=120)
+
+WELCOME_CONTENT = {
+    "te": {
+        "greeting": "నమస్కారం 🙏",
+        "wish": "ఈ రోజు మీకు శాంతి, ఆనందం, ధైర్యం కలగాలని మనస్ఫూర్తిగా కోరుకుంటున్నాము.",
+        "verse": "కర్మణ్యేవాధికారస్తే మా ఫలేషు కదాచన।",
+        "meaning": "మన చేతిలో ఉన్నది మన కర్తవ్యాన్ని శ్రద్ధగా చేయడం; ఫలితంపై మాత్రమే మనసు నిలపకూడదు.",
+        "reference": "భగవద్గీత 2.47",
+        "panchang_unavailable": "ఈ ప్రాంతానికి పంచాంగ వివరాలు ప్రస్తుతం అందుబాటులో లేవు."
+    },
+    "hi": {
+        "greeting": "नमस्कार 🙏",
+        "wish": "आपका दिन शांति, आनंद और साहस से भरा हो।",
+        "verse": "कर्मण्येवाधिकारस्ते मा फलेषु कदाचन।",
+        "meaning": "हमारा अधिकार अपने कर्तव्य को पूरी निष्ठा से करने में है, केवल फल पर नहीं।",
+        "reference": "भगवद्गीता 2.47",
+        "panchang_unavailable": "इस स्थान के लिए पंचांग विवरण अभी उपलब्ध नहीं हैं।"
+    },
+    "en": {
+        "greeting": "Namaskaram 🙏",
+        "wish": "May your day be filled with peace, joy and courage.",
+        "verse": "Karmaṇy-evādhikāras te mā phaleṣu kadācana.",
+        "meaning": "Focus on performing your duty with care; do not make the outcome your sole concern.",
+        "reference": "Bhagavad Gita 2.47",
+        "panchang_unavailable": "Panchang details are not available for this location yet."
+    }
+}
+
+@app.post("/api/welcome")
+async def nitya_dharma_welcome(req: WelcomeRequest):
+    """Return a verified, curated welcome. Never fabricate Panchang values."""
+    requested = (req.language or "auto").lower()
+    lang = requested if requested in WELCOME_CONTENT else "en"
+    today = date.today()
+    tz_name = os.getenv("DEFAULT_PANCHANG_TIMEZONE", "Asia/Kolkata")
+    try:
+        local_today = date.today() if tz_name == "UTC" else __import__("datetime").datetime.now(ZoneInfo(tz_name)).date()
+    except Exception:
+        local_today = today
+    content = WELCOME_CONTENT[lang]
+    location = (req.location or "").strip()[:120]
+    # A licensed provider adapter will populate this contract after vendor selection
+    # and credentials are configured in Render. No guessed or cached stale values.
+    panchang = {
+        "available": False,
+        "location": location or None,
+        "date": local_today.isoformat(),
+        "source": None,
+        "message": content["panchang_unavailable"]
+    }
+    return {
+        "language": lang,
+        "greeting": content["greeting"],
+        "wish": content["wish"],
+        "panchang": panchang,
+        "reflection": {
+            "text": content["verse"],
+            "meaning": content["meaning"],
+            "reference": content["reference"],
+            "source": "Bhagavad Gita, Chapter 2, Verse 47",
+            "translation_note": "Original concise meaning prepared for VedicConnect; not quoted from a modern published translation."
+        },
+        "spoken_text": " ".join([content["greeting"], content["wish"], content["panchang_unavailable"], content["verse"], content["meaning"], content["reference"]])
+    }
