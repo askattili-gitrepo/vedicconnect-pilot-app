@@ -304,11 +304,28 @@ if(registrationForm){
   try{
    const response=await fetch('/api/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
    let data={};try{data=await response.json()}catch(e){}
-   if(!response.ok)throw new Error(data.detail||'Registration could not be submitted. Please try again.');
+   if(!response.ok){
+    const detail=data.detail;
+    let readable='Registration could not be submitted. Please check your details and try again.';
+    if(typeof detail==='string'&&detail.trim())readable=detail;
+    else if(Array.isArray(detail)&&detail.length){
+     readable=detail.map(item=>{
+      if(typeof item==='string')return item;
+      if(item&&typeof item.msg==='string')return item.msg;
+      if(item&&typeof item.detail==='string')return item.detail;
+      try{return JSON.stringify(item)}catch(e){return 'Please check the information entered.'}
+     }).join(' ');
+    }else if(detail&&typeof detail==='object'){
+     if(typeof detail.msg==='string')readable=detail.msg;
+     else if(typeof detail.message==='string')readable=detail.message;
+     else {try{readable=JSON.stringify(detail)}catch(e){}}
+    }
+    throw new Error(readable);
+   }
    registrationStatus.className='small success';registrationStatus.textContent='Registration successful! Thank you for joining the VedicConnect founding community. Your application has been received and is now awaiting our team’s review.'+(typeof data.registration_ref==='string'?'\nYour confirmation reference: '+data.registration_ref+'\nPlease save this reference for future communication.':'');
    registrationForm.reset();
   }catch(error){
-   registrationStatus.className='small error';registrationStatus.textContent=typeof error.message==='string'?error.message:'Registration could not be submitted. Please try again.';
+   registrationStatus.className='small error';registrationStatus.textContent=(error&&typeof error.message==='string'&&error.message.trim())?error.message:'Registration could not be submitted. Please try again.';
   }finally{registerButton.disabled=false;}
  });
 }
