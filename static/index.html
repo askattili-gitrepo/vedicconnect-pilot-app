@@ -297,7 +297,7 @@ if(registrationForm){
    const response=await fetch('/api/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
    let data={};try{data=await response.json()}catch(e){}
    if(!response.ok)throw new Error(data.detail||'Registration could not be submitted. Please try again.');
-   registrationStatus.textContent=data.message||'Thank you. Your registration is awaiting review.';
+   registrationStatus.textContent=(data.message||'Thank you. Your registration is awaiting review.')+(data.registration_ref?' Confirmation reference: '+data.registration_ref+'. Please save this reference.':'');
    registrationForm.reset();
   }catch(error){
    registrationStatus.textContent=error.message||'Registration could not be submitted. Please try again.';
