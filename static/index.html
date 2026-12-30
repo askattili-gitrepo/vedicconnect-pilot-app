@@ -126,7 +126,7 @@ function startListening(){
  try{recognition.start()}catch(e){setStatus('Could not start voice input. Please try again or type your question.','error')}
 }
 document.getElementById('listenButton').addEventListener('click',startListening);
-function speechControls(speaking,paused){document.getElementById('pauseSpeech').disabled=!speaking;document.getElementById('pauseSpeech').textContent=paused?'Resume speaking':'Pause speaking';document.getElementById('stopSpeech').disabled=!speaking;}
+function speechControls(speaking,paused){document.getElementById('pauseSpeech').disabled=!speaking;document.getElementById('pauseSpeech').textContent=paused?'Resume audio':'Pause audio';document.getElementById('stopSpeech').disabled=!speaking;}
 function refreshVoices(){
  if(!('speechSynthesis'in window))return;
  availableVoices=window.speechSynthesis.getVoices()||[];
@@ -203,7 +203,7 @@ document.getElementById('readAloud').addEventListener('click',()=>prepareCloudAu
 document.getElementById('pauseSpeech').addEventListener('click',()=>{const player=document.getElementById('cloudAudio');if(player.paused)player.play().catch(()=>setStatus('Tap Play in the audio player to resume.','error'));else player.pause();});
 document.getElementById('stopSpeech').addEventListener('click',()=>{const player=document.getElementById('cloudAudio');player.pause();player.currentTime=0;speechControls(false,false);setStatus('Spoken response stopped.')});
 document.getElementById('cloudAudio').addEventListener('play',()=>speechControls(true,false));
-document.getElementById('cloudAudio').addEventListener('pause',()=>speechControls(false,true));
+document.getElementById('cloudAudio').addEventListener('pause',()=>{const p=document.getElementById('cloudAudio');if(!p.ended&&p.currentTime>0)speechControls(true,true);else speechControls(false,false)});
 document.getElementById('cloudAudio').addEventListener('ended',()=>{speechControls(false,false);setStatus('Finished playing the spoken response.')});
 async function ask(){
  const q=prompt.value.trim();if(!q){setStatus('Please speak or type a question first.','error');prompt.focus();return;}
