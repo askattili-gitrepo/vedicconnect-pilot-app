@@ -1,6 +1,7 @@
 import os
 import logging
 import re
+import secrets
 from pathlib import Path
 from typing import Optional
 
@@ -437,7 +438,7 @@ def require_admin(authorization: Optional[str]) -> None:
     if not expected:
         raise HTTPException(status_code=503, detail="Administrator access is not configured.")
     supplied = authorization or ""
-    if not supplied.startswith("Bearer ") or supplied[7:] != expected:
+    if not supplied.startswith("Bearer ") or not secrets.compare_digest(supplied[7:], expected):
         raise HTTPException(status_code=401, detail="Administrator authentication required.")
 
 
@@ -479,3 +480,102 @@ def approve_member(member_id: int, authorization: Optional[str] = Header(default
             membership.expires_at = now + timedelta(days=30)
         session.commit()
         return {"status": "active", "message": "Member approved with 30 days complimentary access."}
+
+
+@app.get("/admin")
+def admin_dashboard_page():
+    return FileResponse(STATIC_DIR / "admin.html")
+
+
+@app.get("/api/admin/dashboard")
+def admin_dashboard_data(authorization: Optional[str] = Header(default=None)):
+    require_admin(authorization)
+    if SessionLocal is None:
+        raise HTTPException(status_code=503, detail="Database is not configured.")
+    now = datetime.now(timezone.utc)
+    with SessionLocal() as session:
+        members = session.execute(select(Member).order_by(Member.created_at.desc())).scalars().all()
+        memberships = session.execute(select(Membership).order_by(Membership.id.desc())).scalars().all()
+        latest_by_member = {}
+        for membership in memberships:
+            if membership.member_id not in latest_by_member:
+                latest_by_member[membership.member_id] = membership
+
+        changed = False
+        result = []
+        for member in members:
+            membership = latest_by_member.get(member.id)
+            effective_status = member.status
+            if membership and membership.status == "active" and membership.expires_at <= now:
+                membership.status = "expired"
+                member.status = "expired"
+                effective_status = "expired"
+                changed = True
+            elif membership and membership.status in {"pending", "active", "expired", "rejected"}:
+                effective_status = membership.status
+            if member.status == "rejected":
+                effective_status = "rejected"
+            starts_at = membership.starts_at if membership else None
+            expires_at = membership.expires_at if membership else None
+            days_remaining = None
+            if effective_status == "active" and expires_at:
+                days_remaining = max(0, (expires_at - now).days)
+            result.append({
+                "id": member.id,
+                "full_name": member.full_name,
+                "email": member.email,
+                "member_type": member.member_type,
+                "preferred_language": member.preferred_language,
+                "status": effective_status,
+                "created_at": member.created_at.isoformat(),
+                "plan_code": membership.plan_code if membership else None,
+                "starts_at": starts_at.isoformat() if starts_at else None,
+                "expires_at": expires_at.isoformat() if expires_at else None,
+                "days_remaining": days_remaining
+            })
+        if changed:
+            session.commit()
+
+        total = len(result)
+        pending = sum(1 for x in result if x["status"] == "pending")
+        active = sum(1 for x in result if x["status"] == "active")
+        expired = sum(1 for x in result if x["status"] == "expired")
+        rejected = sum(1 for x in result if x["status"] == "rejected")
+        today = now.date()
+        analytics = []
+        for offset in range(29, -1, -1):
+            day = today - timedelta(days=offset)
+            count = sum(1 for x in result if datetime.fromisoformat(x["created_at"]).date() == day)
+            analytics.append({"date": day.isoformat(), "registrations": count})
+        return {
+            "summary": {
+                "total_registrations": total,
+                "pending": pending,
+                "active": active,
+                "expired": expired,
+                "rejected": rejected
+            },
+            "analytics_30d": analytics,
+            "members": result
+        }
+
+
+@app.post("/api/admin/members/{member_id}/reject")
+def reject_member(member_id: int, authorization: Optional[str] = Header(default=None)):
+    require_admin(authorization)
+    if SessionLocal is None:
+        raise HTTPException(status_code=503, detail="Database is not configured.")
+    with SessionLocal() as session:
+        member = session.get(Member, member_id)
+        if member is None:
+            raise HTTPException(status_code=404, detail="Member not found.")
+        if member.status == "active":
+            raise HTTPException(status_code=409, detail="An active member cannot be rejected. Expire or revoke access through an authorised membership process.")
+        member.status = "rejected"
+        membership = session.scalar(
+            select(Membership).where(Membership.member_id == member.id).order_by(Membership.id.desc())
+        )
+        if membership:
+            membership.status = "rejected"
+        session.commit()
+        return {"status": "rejected", "message": "Registration rejected."}
