@@ -80,7 +80,9 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
   <div class="controls">
     <button class="control gold" id="listenButton" type="button">Start listening</button>
     <button class="control primary" id="sendButton" type="button">Send question</button>
-    <button class="control" id="stopSpeech" type="button">Stop speaking</button>
+    <button class="control" id="readAloud" type="button" disabled>Read response aloud</button>
+    <button class="control" id="pauseSpeech" type="button" disabled>Pause / Resume</button>
+    <button class="control" id="stopSpeech" type="button" disabled>Stop speaking</button>
   </div>
   <div class="messages" id="messages" aria-live="off" aria-label="Conversation"></div>
   <p class="small" id="disclaimer">Voice input depends on browser support and microphone permission. Your microphone is not activated until you press Start listening.</p>
@@ -89,7 +91,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 <script>
 (function(){
 const backdrop=document.getElementById('dialogBackdrop'),dialog=document.getElementById('sahayakDialog'),openButton=document.getElementById('openSahayak'),closeButton=document.getElementById('closeDialog'),prompt=document.getElementById('prompt'),status=document.getElementById('voiceStatus'),messages=document.getElementById('messages'),language=document.getElementById('language');
-let recognition=null,returnFocus=null,isListening=false;
+let recognition=null,returnFocus=null,isListening=false,lastReply='',lastReplyLang='en-IN';
 function setStatus(text,kind){status.textContent=text;status.className='status'+(kind?' '+kind:'')}
 function openDialog(question){returnFocus=document.activeElement;backdrop.classList.add('open');dialog.focus();if(question)prompt.value=question;setStatus('Ready. Press Start listening, or type your question.');}
 function closeDialog(){stopListening();if('speechSynthesis'in window)window.speechSynthesis.cancel();backdrop.classList.remove('open');if(returnFocus)returnFocus.focus();}
@@ -112,7 +114,25 @@ function startListening(){
  try{recognition.start()}catch(e){setStatus('Could not start voice input. Please try again or type your question.','error')}
 }
 document.getElementById('listenButton').addEventListener('click',startListening);
-document.getElementById('stopSpeech').addEventListener('click',()=>{if('speechSynthesis'in window)window.speechSynthesis.cancel();setStatus('Spoken response stopped.')});
+function speechControls(speaking,paused){document.getElementById('pauseSpeech').disabled=!speaking;document.getElementById('pauseSpeech').textContent=paused?'Resume speaking':'Pause speaking';document.getElementById('stopSpeech').disabled=!speaking;}
+function speakReply(){
+ if(!lastReply){setStatus('There is no response to read yet.','error');return;}
+ if(!('speechSynthesis'in window)||!('SpeechSynthesisUtterance'in window)){setStatus('Spoken responses are not supported by this browser. Your screen reader can still read the answer.','error');return;}
+ window.speechSynthesis.cancel();
+ const utterance=new SpeechSynthesisUtterance(lastReply);utterance.lang=lastReplyLang;
+ const voices=window.speechSynthesis.getVoices();const base=lastReplyLang.split('-')[0].toLowerCase();
+ const match=voices.find(v=>v.lang.toLowerCase()===lastReplyLang.toLowerCase())||voices.find(v=>v.lang.toLowerCase().startsWith(base+'-'));
+ if(match)utterance.voice=match;
+ utterance.onstart=()=>{speechControls(true,false);setStatus('Reading the response aloud.','listening')};
+ utterance.onpause=()=>speechControls(true,true);
+ utterance.onresume=()=>speechControls(true,false);
+ utterance.onend=()=>{speechControls(false,false);setStatus('Finished reading the response.')};
+ utterance.onerror=()=>{speechControls(false,false);setStatus('Speech playback could not start. Try your device screen reader instead.','error')};
+ window.speechSynthesis.speak(utterance);
+}
+document.getElementById('readAloud').addEventListener('click',speakReply);
+document.getElementById('pauseSpeech').addEventListener('click',()=>{if(!('speechSynthesis'in window))return;if(window.speechSynthesis.paused){window.speechSynthesis.resume()}else if(window.speechSynthesis.speaking){window.speechSynthesis.pause()}});
+document.getElementById('stopSpeech').addEventListener('click',()=>{if('speechSynthesis'in window)window.speechSynthesis.cancel();speechControls(false,false);setStatus('Spoken response stopped.')});
 async function ask(){
  const q=prompt.value.trim();if(!q){setStatus('Please speak or type a question first.','error');prompt.focus();return;}
  stopListening();addMessage(q,'user');prompt.value='';setStatus('Vedic Sahayak is preparing a response.','');
@@ -120,9 +140,12 @@ async function ask(){
  try{
   const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:q,language:language.value})});
   const data=await r.json();if(!r.ok)throw new Error(data.detail||'The AI service is unavailable.');
+  lastReply=data.reply;lastReplyLang=language.value==='te'?'te-IN':language.value==='hi'?'hi-IN':language.value==='en'?'en-IN':(/^[\\u0C00-\\u0C7F]/.test(data.reply)?'te-IN':/^[\\u0900-\\u097F]/.test(data.reply)?'hi-IN':'en-IN');
   addMessage(data.reply,'bot');document.getElementById('disclaimer').textContent=data.disclaimer||'';
-  setStatus('Response ready. '+('speechSynthesis'in window?'Use your device screen reader, or enable spoken response in your browser.':'Your screen reader can read the response.'));
-  // Do not automatically speak: screen-reader users may otherwise hear overlapping audio.
+  document.getElementById('readAloud').disabled=!('speechSynthesis'in window);
+  speechControls(false,false);
+  setStatus('Response ready. Choose Read response aloud to hear it. Your screen reader can also read the answer.');
+  // Spoken playback is user-initiated to avoid overlapping with assistive screen readers.
  }catch(err){addMessage('I could not reach the AI service: '+err.message,'bot');setStatus('The response could not be retrieved. Please try again.','error')}
  finally{document.getElementById('sendButton').disabled=false;document.getElementById('sendButton').focus();}
 }
