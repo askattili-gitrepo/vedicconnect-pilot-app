@@ -49,7 +49,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 .companion-dock:focus-visible{outline:3px solid var(--focus);outline-offset:4px}
 @media(prefers-reduced-motion:no-preference){.companion-orb{animation:companionGlow 3s ease-in-out infinite}@keyframes companionGlow{0%,100%{box-shadow:0 0 0 3px #e0ad5c20}50%{box-shadow:0 0 0 7px #e0ad5c12}}}
 @media(max-width:420px){.companion-label span{display:none}.companion-dock{padding-right:12px}}
-</style>
+\n.registration{margin:24px 16px;padding:18px;background:#fff;border:1px solid var(--line);border-radius:18px}.registration h2{margin:0 0 8px}.registration-form{display:grid;gap:8px}.registration-form label{font-weight:650;color:var(--navy);font-size:14px;margin-top:5px}.registration-form input:not([type=checkbox]),.registration-form select{width:100%;min-height:44px;padding:10px;border:1px solid #c9cdd4;border-radius:10px;background:#fff;color:var(--ink)}.registration-form .consent-row{display:flex;align-items:flex-start;gap:9px;font-weight:400;color:var(--ink);line-height:1.45}.consent-row input{margin-top:5px;min-width:18px;min-height:18px}\n</style>
 </head>
 <body>
 <a class="skip" href="#main">Skip to main content</a>
@@ -75,7 +75,22 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
   </div>
   <div class="note"><strong>Founding community preview:</strong> complimentary access for the first 30 days. Some services, including live purohit bookings and payment processing, are being introduced in stages.</div>
 </main>
-<footer>VedicConnect · A community for knowledge, connection and tradition</footer>
+
+<section class="registration" id="foundingRegistration" aria-labelledby="registrationTitle">
+  <h2 id="registrationTitle">Join our founding community</h2>
+  <p class="lead">Register your interest in VedicConnect. Founding-community access is complimentary for the first 30 days after approval.</p>
+  <form id="registrationForm" class="registration-form">
+    <label for="regName">Full name *</label><input id="regName" name="full_name" required minlength="2" maxlength="160" autocomplete="name">
+    <label for="regEmail">Email address *</label><input id="regEmail" name="email" type="email" required maxlength="254" autocomplete="email">
+    <label for="regMobile">Mobile number (optional)</label><input id="regMobile" name="mobile" type="tel" maxlength="32" autocomplete="tel">
+    <label for="regType">I am registering as *</label><select id="regType" name="member_type" required><option value="family">Family / Devotee</option><option value="purohit">Purohit</option><option value="elderly">Elderly member</option></select>
+    <label for="regLanguage">Preferred language *</label><select id="regLanguage" name="preferred_language"><option value="en">English</option><option value="te">Telugu</option><option value="hi">Hindi</option></select>
+    <label class="consent-row"><input type="checkbox" id="regConsent" required> I agree that VedicConnect may use these details to process my registration and contact me about membership. I have read the privacy notice.</label>
+    <button class="control gold" type="submit" id="registerButton">Submit registration</button>
+    <p class="small" id="registrationStatus" role="status" aria-live="polite">Your registration will remain pending until reviewed. No payment details are collected.</p>
+  </form>
+</section>
+\n<footer>VedicConnect · A community for knowledge, connection and tradition</footer>
 </div>
 
 
