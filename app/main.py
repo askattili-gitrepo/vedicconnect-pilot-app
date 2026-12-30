@@ -480,17 +480,6 @@ def register_member(req: RegistrationRequest):
         return {"status": "pending", "message": "Thank you for registering. Your application is awaiting review."}
 
 
-def require_admin(authorization: Optional[str]) -> None:
-    expected = os.getenv("VEDICCONNECT_ADMIN_TOKEN")
-    if not expected:
-        raise HTTPException(status_code=503, detail="Administrator access is not configured.")
-    supplied = authorization or ""
-    if not supplied.startswith("Bearer ") or not secrets.compare_digest(supplied[7:], expected):
-        raise HTTPException(status_code=401, detail="Administrator authentication required.")
-
-
-
-
 class AdminSetupRequest(BaseModel):
     setup_token: str = Field(min_length=24, max_length=256)
     full_name: str = Field(min_length=2, max_length=160)
