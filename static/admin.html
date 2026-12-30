@@ -13,9 +13,11 @@
 <header class="top"><strong>VedicConnect · Admin</strong><span>Founding community management</span></header>
 <main class="wrap">
 <section class="panel">
-<h1>Administrator dashboard</h1><p class="muted">Secure Super Admin access · Sai Kumar Attili</p>
-<div class="auth"><input id="token" type="password" autocomplete="current-password" placeholder="Administrator token" aria-label="Administrator token"><button class="btn gold" id="connect">Sign in</button><button class="btn light hidden" id="logout">Sign out</button></div>
-<div class="notice" id="notice" role="status" aria-live="polite">Dashboard data is protected. Only an authenticated administrator can view or change registrations.</div>
+<h1>Administrator dashboard</h1><p class="muted">Dedicated Super Admin access · Sai Kumar Attili</p>
+<div id="setupBox"><h2>First-time Super Admin setup</h2><p class="muted">Enter the one-time setup credential configured in Render and create a password of at least 12 characters.</p><div class="auth"><input id="setupToken" type="password" autocomplete="off" placeholder="One-time setup credential"><input id="setupPassword" type="password" autocomplete="new-password" placeholder="Create password (12+ characters)"><button class="btn gold" id="setup">Create Super Admin</button></div></div>
+<div id="loginBox"><h2>Super Admin sign in</h2><div class="auth"><input id="email" type="email" autocomplete="username" value="askattili@gmail.com" aria-label="Administrator email"><input id="password" type="password" autocomplete="current-password" placeholder="Password" aria-label="Administrator password"><button class="btn gold" id="connect">Sign in</button></div></div>
+<div class="auth"><button class="btn light hidden" id="logout">Sign out</button></div><div id="adminIdentity" class="notice"></div>
+<div class="notice" id="notice" role="status" aria-live="polite">Administrator data and actions require an authenticated Super Admin session.</div>
 </section>
 <div id="dashboard" class="hidden">
 <section class="grid" aria-label="Membership summary">
