@@ -77,7 +77,9 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
   <select id="language" aria-label="Conversation language" style="display:block;width:100%;padding:11px;border:1px solid #c9cdd4;border-radius:10px;margin-top:5px">
     <option value="auto">Auto-detect</option><option value="te">Telugu</option><option value="en">English</option><option value="hi">Hindi</option>
   </select>
-  <label for="voiceChoice" style="display:block;margin-top:12px">Spoken voice</label>
+  <label for="cloudVoiceChoice" style="display:block;margin-top:12px">Vedic Sahayak cloud voice</label>
+  <select id="cloudVoiceChoice" aria-label="Choose cloud voice" style="display:block;width:100%;padding:11px;border:1px solid #c9cdd4;border-radius:10px;margin-top:5px"><option value="female">Female voice — Shruti</option><option value="male">Male voice — Mohan</option></select>
+  <label for="voiceChoice" style="display:block;margin-top:12px">Device voice (optional fallback)</label>
   <select id="voiceChoice" aria-label="Choose spoken voice" style="display:block;width:100%;padding:11px;border:1px solid #c9cdd4;border-radius:10px;margin-top:5px">
     <option value="auto">Automatically choose a matching voice</option>
   </select>
@@ -93,6 +95,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
     <button class="control" id="pauseSpeech" type="button" disabled>Pause / Resume</button>
     <button class="control" id="stopSpeech" type="button" disabled>Stop speaking</button>
   </div>
+  <audio id="cloudAudio" controls preload="none" style="display:none;width:100%;margin-top:14px" aria-label="Vedic Sahayak spoken response"></audio>
   <div class="messages" id="messages" aria-live="off" aria-label="Conversation"></div>
   <p class="small" id="disclaimer">Voice input depends on browser support and microphone permission. Your microphone is not activated until you press Start listening.</p>
 </section>
@@ -100,7 +103,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 <script>
 (function(){
 const backdrop=document.getElementById('dialogBackdrop'),dialog=document.getElementById('sahayakDialog'),openButton=document.getElementById('openSahayak'),closeButton=document.getElementById('closeDialog'),prompt=document.getElementById('prompt'),status=document.getElementById('voiceStatus'),messages=document.getElementById('messages'),language=document.getElementById('language');
-let recognition=null,returnFocus=null,isListening=false,lastReply='',lastReplyLang='en-IN',availableVoices=[];
+let recognition=null,returnFocus=null,isListening=false,lastReply='',lastReplyLang='en-IN',availableVoices=[],cloudAudioUrl=null;
 function setStatus(text,kind){status.textContent=text;status.className='status'+(kind?' '+kind:'')}
 function openDialog(question){returnFocus=document.activeElement;backdrop.classList.add('open');dialog.focus();if(question)prompt.value=question;setStatus('Ready. Press Start listening, or type your question.');}
 function closeDialog(){stopListening();if('speechSynthesis'in window)window.speechSynthesis.cancel();backdrop.classList.remove('open');if(returnFocus)returnFocus.focus();}
@@ -170,29 +173,50 @@ function speakText(text,lang){
  window.speechSynthesis.speak(utterance);
 }
 function speakReply(){speakText(lastReply,targetSpeechLanguage())}
+async function prepareCloudAudio(text,lang){
+ if(!text){setStatus('There is no response to read yet.','error');return;}
+ const voiceGender=document.getElementById('cloudVoiceChoice').value;
+ const cloudVoice=lang==='te-IN'?(voiceGender==='male'?'te-IN-MohanNeural':'te-IN-ShrutiNeural'):lang==='hi-IN'?(voiceGender==='male'?'hi-IN-MadhurNeural':'hi-IN-SwaraNeural'):(voiceGender==='male'?'en-IN-PrabhatNeural':'en-IN-NeerjaNeural');
+ setStatus('Preparing spoken response…','listening');
+ document.getElementById('readAloud').disabled=true;
+ try{
+  const response=await fetch('/api/tts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text,language:lang,voice:cloudVoice})});
+  if(!response.ok){let detail='Cloud speech is unavailable.';try{const data=await response.json();detail=data.detail||detail}catch(e){}throw new Error(detail)}
+  const blob=await response.blob();
+  if(!blob.size)throw new Error('The speech service returned an empty audio file.');
+  const player=document.getElementById('cloudAudio');
+  if(cloudAudioUrl)URL.revokeObjectURL(cloudAudioUrl);
+  cloudAudioUrl=URL.createObjectURL(blob);player.src=cloudAudioUrl;player.style.display='block';player.load();
+  setStatus('Cloud audio is ready. Tap Play in the audio player below to hear Vedic Sahayak.','listening');
+ }catch(err){setStatus(err.message+' Your written response is still available.','error')}
+ finally{document.getElementById('readAloud').disabled=!lastReply;}
+}
 document.getElementById('testVoice').addEventListener('click',()=>{
  const lang=language.value==='te'?'te-IN':language.value==='hi'?'hi-IN':'en-IN';
  const sample=lang==='te-IN'?'నమస్కారం. నేను వేదిక్ సహాయక్. మీకు ఎలా సహాయం చేయగలను?':lang==='hi-IN'?'नमस्कार। मैं वैदिक सहायक हूँ। मैं आपकी कैसे मदद कर सकता हूँ?':'Namaskaram. I am Vedic Sahayak. How may I help you?';
- speakText(sample,lang);
+ prepareCloudAudio(sample,lang);
 });
 document.getElementById('voiceChoice').addEventListener('change',updateVoiceHelp);
 language.addEventListener('change',updateVoiceHelp);
 if('speechSynthesis'in window){refreshVoices();window.speechSynthesis.onvoiceschanged=refreshVoices;setTimeout(refreshVoices,500);setTimeout(refreshVoices,1500)}else{document.getElementById('voiceHelp').textContent='This browser does not provide speech synthesis.'}
-document.getElementById('readAloud').addEventListener('click',speakReply);
-document.getElementById('pauseSpeech').addEventListener('click',()=>{if(!('speechSynthesis'in window))return;if(window.speechSynthesis.paused){window.speechSynthesis.resume()}else if(window.speechSynthesis.speaking){window.speechSynthesis.pause()}});
-document.getElementById('stopSpeech').addEventListener('click',()=>{if('speechSynthesis'in window)window.speechSynthesis.cancel();speechControls(false,false);setStatus('Spoken response stopped.')});
+document.getElementById('readAloud').addEventListener('click',()=>prepareCloudAudio(lastReply,targetSpeechLanguage()));
+document.getElementById('pauseSpeech').addEventListener('click',()=>{const player=document.getElementById('cloudAudio');if(player.paused)player.play().catch(()=>setStatus('Tap Play in the audio player to resume.','error'));else player.pause();});
+document.getElementById('stopSpeech').addEventListener('click',()=>{const player=document.getElementById('cloudAudio');player.pause();player.currentTime=0;speechControls(false,false);setStatus('Spoken response stopped.')});
+document.getElementById('cloudAudio').addEventListener('play',()=>speechControls(true,false));
+document.getElementById('cloudAudio').addEventListener('pause',()=>speechControls(false,true));
+document.getElementById('cloudAudio').addEventListener('ended',()=>{speechControls(false,false);setStatus('Finished playing the spoken response.')});
 async function ask(){
  const q=prompt.value.trim();if(!q){setStatus('Please speak or type a question first.','error');prompt.focus();return;}
- stopListening();addMessage(q,'user');prompt.value='';setStatus('Vedic Sahayak is preparing a response.','');
+ stopListening();addMessage(q,'user');prompt.value='';const oldAudio=document.getElementById('cloudAudio');oldAudio.pause();oldAudio.removeAttribute('src');oldAudio.style.display='none';if(cloudAudioUrl){URL.revokeObjectURL(cloudAudioUrl);cloudAudioUrl=null;}setStatus('Vedic Sahayak is preparing a response.','');
  document.getElementById('sendButton').disabled=true;
  try{
   const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:q,language:language.value})});
   const data=await r.json();if(!r.ok)throw new Error(data.detail||'The AI service is unavailable.');
   lastReply=data.reply;lastReplyLang=targetSpeechLanguage();
   addMessage(data.reply,'bot');document.getElementById('disclaimer').textContent=data.disclaimer||'';
-  document.getElementById('readAloud').disabled=!('speechSynthesis'in window);
+  document.getElementById('readAloud').disabled=false;
   speechControls(false,false);
-  setStatus('Response ready. Choose Read response aloud to hear it. Your screen reader can also read the answer.');
+  setStatus('Response ready. Choose Read response aloud to prepare cloud audio, then tap Play.');
   // Spoken playback is user-initiated to avoid overlapping with assistive screen readers.
  }catch(err){addMessage('I could not reach the AI service: '+err.message,'bot');setStatus('The response could not be retrieved. Please try again.','error')}
  finally{document.getElementById('sendButton').disabled=false;document.getElementById('sendButton').focus();}
