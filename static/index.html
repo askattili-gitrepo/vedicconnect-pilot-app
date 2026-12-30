@@ -15,7 +15,7 @@ a{color:inherit}button,input,textarea,select{font:inherit}button{cursor:pointer}
 .wrap{max-width:760px;margin:auto;min-height:100vh;padding-bottom:40px}
 header{background:var(--navy);color:#fff;padding:25px 20px 30px;border-radius:0 0 28px 28px}
 .brandline{display:flex;align-items:center;gap:12px}.mark{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:#fff1d9;color:#65451c;font-size:24px}
-.brand{font-size:25px;font-weight:800;letter-spacing:.2px}.powered{font-size:13px;color:#f4d9ac}.tagline{margin:18px 0 0;font-size:20px;font-weight:650;max-width:550px}
+.brand{font-size:25px;font-weight:800;letter-spacing:.2px}.powered{font-size:13px;color:#f4d9ac}.tagline{margin:18px 0 0;font-size:clamp(23px,4.5vw,32px);font-weight:780;line-height:1.2;max-width:620px;color:#fff}.hero-purpose{margin:12px 0 0;font-size:16px;font-weight:650;color:#f6dfb9;max-width:620px}.hero-value{margin:9px 0 0;font-size:14px;line-height:1.65;color:#f4f1eb;max-width:620px}.hero-points{display:flex;flex-wrap:wrap;gap:8px;margin-top:15px}.hero-points span{font-size:12px;font-weight:650;color:#fff7e8;border:1px solid #ffffff40;background:#ffffff10;border-radius:999px;padding:6px 10px}
 .hero-art{display:block;width:calc(100% - 32px);height:clamp(190px,34vw,270px);object-fit:cover;object-position:center 42%;margin:16px auto 0;border-radius:20px;box-shadow:0 8px 24px #5d44251c}
 main{padding:20px 16px}.lead{color:var(--muted);margin:0 2px 18px}
 h2{font-size:19px;color:var(--navy);margin:26px 2px 12px}h3{font-size:16px;color:var(--navy);margin:4px 0}
@@ -56,11 +56,11 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 <div class="wrap">
 <header>
   <div class="brandline"><div class="mark" aria-hidden="true">ॐ</div><div><div class="brand">VedicConnect</div><div class="powered">Powered by Vedic Sahayak</div></div></div>
-  <p class="tagline">Tradition made simple. Technology made human.</p>
+  <p class="tagline">Reconnect with Dharma. Enrich everyday life.</p><p class="hero-purpose">Your trusted AI-powered companion for Sanātana Dharma, traditions and community.</p><p class="hero-value">Discover authentic spiritual knowledge, get guidance for pujas and vrathams, connect with qualified purohits, and bring timeless wisdom closer to your family.</p><div class="hero-points" aria-label="VedicConnect benefits"><span>✦ Learn with confidence</span><span>✦ Connect with community</span><span>✦ Wisdom for every generation</span></div>
 </header>
 <img class="hero-art" src="/static/images/vedicconnect-hero.webp" alt="Photograph of a family preparing a traditional home puja" fetchpriority="high">
 <main id="main" tabindex="-1">
-  <p class="lead">Namaskaram. A welcoming space for families, purohits and every generation to learn, connect and take part in our traditions.</p>
+  <p class="lead">Namaskaram. VedicConnect brings families, purohits and elders together in one welcoming digital space. Vedic Sahayak helps you explore and understand traditions; it supports—not replaces—the guidance of qualified purohits and human experts.</p>
   <button class="sahayak-launch" id="openSahayak" type="button" aria-haspopup="dialog" aria-controls="sahayakDialog">
     <span class="launch-icon" aria-hidden="true">🎙</span>
     <span class="launch-copy"><strong>Talk to Vedic Sahayak</strong><span>Tap once, speak naturally or type your question</span></span>
