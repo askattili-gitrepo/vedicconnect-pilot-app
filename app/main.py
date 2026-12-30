@@ -8,6 +8,8 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+logger = logging.getLogger("vedicconnect.tts")
+
 APP_DIR = Path(__file__).parent
 STATIC_DIR = APP_DIR.parent / "static"
 
@@ -114,12 +116,15 @@ class TTSRequest(BaseModel):
 async def text_to_speech(req: TTSRequest):
     """Synthesize speech through Azure Speech; credentials remain server-side."""
     speech_key = os.getenv("AZURE_SPEECH_KEY")
-    speech_region = os.getenv("AZURE_SPEECH_REGION")
+    speech_region = os.getenv("AZURE_SPEECH_REGION", "").strip().lower()
     if not speech_key or not speech_region:
         raise HTTPException(
             status_code=503,
             detail="Cloud speech is not configured yet. Add AZURE_SPEECH_KEY and AZURE_SPEECH_REGION in Render."
         )
+
+    if not re.fullmatch(r"[a-z0-9]+", speech_region):
+        raise HTTPException(status_code=503, detail="Azure Speech region is missing or malformed. Use the region identifier from Azure, such as centralindia.")
 
     voice_by_language = {
         "te-IN": "te-IN-ShrutiNeural",
@@ -151,7 +156,16 @@ async def text_to_speech(req: TTSRequest):
             response = await client.post(endpoint, headers=headers, content=ssml.encode("utf-8"))
         if response.status_code >= 400:
             # Do not expose provider response bodies or credentials to the client.
-            raise HTTPException(status_code=502, detail=f"Cloud speech provider returned HTTP {response.status_code}. Check the Azure Speech key, region and quota.")
+            logger.warning("Azure TTS returned HTTP %s for region %s", response.status_code, speech_region)
+            if response.status_code in (401, 403):
+                detail = "Azure rejected the Speech credentials. Verify that the key belongs to this Speech resource and matches its region."
+            elif response.status_code == 404:
+                detail = "Azure Speech endpoint was not found. Verify the AZURE_SPEECH_REGION value against the Azure resource."
+            elif response.status_code == 429:
+                detail = "Azure Speech quota or rate limit was reached. Check the resource quota and billing tier."
+            else:
+                detail = f"Azure Speech returned HTTP {response.status_code}. Check the Azure resource, region and service status."
+            raise HTTPException(status_code=502, detail=detail)
         from fastapi.responses import Response
         return Response(
             content=response.content,
@@ -160,5 +174,12 @@ async def text_to_speech(req: TTSRequest):
         )
     except HTTPException:
         raise
-    except httpx.HTTPError:
-        raise HTTPException(status_code=502, detail="Cloud speech could not be reached. Please try again.")
+    except httpx.TimeoutException as exc:
+        logger.warning("Azure TTS timeout for region %s (%s)", speech_region, type(exc).__name__)
+        raise HTTPException(status_code=502, detail="Connection to Azure Speech timed out. Check the region and retry.")
+    except httpx.ConnectError as exc:
+        logger.warning("Azure TTS connection error for region %s (%s)", speech_region, type(exc).__name__)
+        raise HTTPException(status_code=502, detail="Render could not connect to the Azure Speech endpoint. Verify the region identifier and retry.")
+    except httpx.RequestError as exc:
+        logger.warning("Azure TTS request error for region %s (%s)", speech_region, type(exc).__name__)
+        raise HTTPException(status_code=502, detail=f"Azure Speech network request failed ({type(exc).__name__}). Check Render outbound connectivity and the region.")
