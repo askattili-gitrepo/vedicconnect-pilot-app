@@ -275,6 +275,35 @@ async function ask(){
 }
 document.getElementById('sendButton').addEventListener('click',ask);
 prompt.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();ask()}});
+const registrationForm=document.getElementById('registrationForm');
+if(registrationForm){
+ const registrationStatus=document.getElementById('registrationStatus');
+ const registerButton=document.getElementById('registerButton');
+ registrationForm.addEventListener('submit',async event=>{
+  event.preventDefault();
+  if(!registrationForm.reportValidity())return;
+  if(!document.getElementById('regConsent').checked){registrationStatus.textContent='Please provide consent before submitting.';return;}
+  const payload={
+   full_name:document.getElementById('regName').value.trim(),
+   email:document.getElementById('regEmail').value.trim(),
+   mobile:document.getElementById('regMobile').value.trim()||null,
+   member_type:document.getElementById('regType').value,
+   preferred_language:document.getElementById('regLanguage').value,
+   consent:true
+  };
+  registerButton.disabled=true;
+  registrationStatus.textContent='Submitting your registration…';
+  try{
+   const response=await fetch('/api/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+   let data={};try{data=await response.json()}catch(e){}
+   if(!response.ok)throw new Error(data.detail||'Registration could not be submitted. Please try again.');
+   registrationStatus.textContent=data.message||'Thank you. Your registration is awaiting review.';
+   registrationForm.reset();
+  }catch(error){
+   registrationStatus.textContent=error.message||'Registration could not be submitted. Please try again.';
+  }finally{registerButton.disabled=false;}
+ });
+}
 })();
 </script>
 </body>
