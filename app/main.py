@@ -4,11 +4,13 @@ import re
 import secrets
 import hashlib
 import hmac
+import smtplib
+from email.message import EmailMessage
 from pathlib import Path
 from typing import Optional
 
 import httpx
-from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -425,6 +427,48 @@ def database_health():
         raise HTTPException(status_code=503, detail="Database connection is unavailable.")
 
 
+def send_registration_confirmation_email(recipient: str, full_name: str, registration_ref: str) -> None:
+    """Send a registration acknowledgement through the configured SMTP relay."""
+    host = os.getenv("SMTP_HOST", "").strip()
+    username = os.getenv("SMTP_USERNAME", "").strip()
+    password = os.getenv("SMTP_PASSWORD", "")
+    sender = os.getenv("SMTP_FROM_EMAIL", "").strip()
+    if not all((host, username, password, sender)):
+        logger.warning("Registration confirmation email not sent: SMTP settings are incomplete.")
+        return
+    port = int(os.getenv("SMTP_PORT", "587"))
+    use_ssl = os.getenv("SMTP_USE_SSL", "false").lower() == "true"
+    use_tls = os.getenv("SMTP_USE_TLS", "true").lower() == "true" and not use_ssl
+    sender_name = os.getenv("SMTP_FROM_NAME", "VedicConnect").strip() or "VedicConnect"
+    message = EmailMessage()
+    message["Subject"] = "VedicConnect registration confirmation"
+    message["From"] = f"{sender_name} <{sender}>"
+    message["To"] = recipient
+    message.set_content(
+        "Namaskaram " + full_name + ",\n\n"
+        "Thank you for registering with the VedicConnect founding community. "
+        "We have successfully received your registration and it is awaiting review.\n\n"
+        "Your unique registration confirmation reference: " + registration_ref + "\n\n"
+        "Please keep this reference for future communication. Membership is not approved yet. "
+        "We will contact you with an update.\n\nWith regards,\nVedicConnect Team"
+    )
+    try:
+        if use_ssl:
+            with smtplib.SMTP_SSL(host, port, timeout=20) as smtp:
+                smtp.login(username, password)
+                smtp.send_message(message)
+        else:
+            with smtplib.SMTP(host, port, timeout=20) as smtp:
+                smtp.ehlo()
+                if use_tls:
+                    smtp.starttls()
+                    smtp.ehlo()
+                smtp.login(username, password)
+                smtp.send_message(message)
+        logger.info("Registration confirmation email sent for reference %s", registration_ref)
+    except Exception:
+        logger.exception("Registration confirmation email failed for reference %s", registration_ref)
+
 # Public founding-community registration. New applicants remain pending until administrator approval.
 from fastapi import Header
 from pydantic import field_validator
@@ -461,7 +505,7 @@ class RegistrationRequest(BaseModel):
 
 
 @app.post("/api/register", status_code=201)
-def register_member(req: RegistrationRequest):
+def register_member(req: RegistrationRequest, background_tasks: BackgroundTasks):
     if not req.consent:
         raise HTTPException(status_code=400, detail="Consent is required to register.")
     if SessionLocal is None:
@@ -492,6 +536,7 @@ def register_member(req: RegistrationRequest):
             payment_status="not_applicable",
         ))
         session.commit()
+        background_tasks.add_task(send_registration_confirmation_email, req.email, member.full_name, member.registration_ref)
         return {"status": "pending", "registration_ref": member.registration_ref, "message": "Thank you for registering. Your application is awaiting review."}
 
 
