@@ -74,6 +74,12 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
   <select id="language" aria-label="Conversation language" style="display:block;width:100%;padding:11px;border:1px solid #c9cdd4;border-radius:10px;margin-top:5px">
     <option value="auto">Auto-detect</option><option value="te">Telugu</option><option value="en">English</option><option value="hi">Hindi</option>
   </select>
+  <label for="voiceChoice" style="display:block;margin-top:12px">Spoken voice</label>
+  <select id="voiceChoice" aria-label="Choose spoken voice" style="display:block;width:100%;padding:11px;border:1px solid #c9cdd4;border-radius:10px;margin-top:5px">
+    <option value="auto">Automatically choose a matching voice</option>
+  </select>
+  <div class="small" id="voiceHelp" role="status" aria-live="polite">Checking voices available on this device…</div>
+  <div class="controls"><button class="control" id="testVoice" type="button">Test selected voice</button></div>
   <div class="status" id="voiceStatus" role="status" aria-live="polite" aria-atomic="true">Ready. Press Start listening, or type your question.</div>
   <label for="prompt">Your message</label>
   <textarea id="prompt" placeholder="You can type your question here…"></textarea>
@@ -91,7 +97,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 <script>
 (function(){
 const backdrop=document.getElementById('dialogBackdrop'),dialog=document.getElementById('sahayakDialog'),openButton=document.getElementById('openSahayak'),closeButton=document.getElementById('closeDialog'),prompt=document.getElementById('prompt'),status=document.getElementById('voiceStatus'),messages=document.getElementById('messages'),language=document.getElementById('language');
-let recognition=null,returnFocus=null,isListening=false,lastReply='',lastReplyLang='en-IN';
+let recognition=null,returnFocus=null,isListening=false,lastReply='',lastReplyLang='en-IN',availableVoices=[];
 function setStatus(text,kind){status.textContent=text;status.className='status'+(kind?' '+kind:'')}
 function openDialog(question){returnFocus=document.activeElement;backdrop.classList.add('open');dialog.focus();if(question)prompt.value=question;setStatus('Ready. Press Start listening, or type your question.');}
 function closeDialog(){stopListening();if('speechSynthesis'in window)window.speechSynthesis.cancel();backdrop.classList.remove('open');if(returnFocus)returnFocus.focus();}
@@ -115,21 +121,60 @@ function startListening(){
 }
 document.getElementById('listenButton').addEventListener('click',startListening);
 function speechControls(speaking,paused){document.getElementById('pauseSpeech').disabled=!speaking;document.getElementById('pauseSpeech').textContent=paused?'Resume speaking':'Pause speaking';document.getElementById('stopSpeech').disabled=!speaking;}
-function speakReply(){
- if(!lastReply){setStatus('There is no response to read yet.','error');return;}
- if(!('speechSynthesis'in window)||!('SpeechSynthesisUtterance'in window)){setStatus('Spoken responses are not supported by this browser. Your screen reader can still read the answer.','error');return;}
+function refreshVoices(){
+ if(!('speechSynthesis'in window))return;
+ availableVoices=window.speechSynthesis.getVoices()||[];
+ const select=document.getElementById('voiceChoice'),previous=select.value;
+ select.innerHTML='<option value="auto">Automatically choose a matching voice</option>';
+ availableVoices.forEach((v,i)=>{const opt=document.createElement('option');opt.value=String(i);opt.textContent=v.name+' ('+v.lang+')'+(v.default?' — device default':'');select.appendChild(opt)});
+ if(previous!=='auto'&&availableVoices[Number(previous)])select.value=previous;
+ updateVoiceHelp();
+}
+function targetSpeechLanguage(){
+ if(language.value==='te')return 'te-IN';
+ if(language.value==='hi')return 'hi-IN';
+ if(language.value==='en')return 'en-IN';
+ if(/^[\\u0C00-\\u0C7F]/.test(lastReply))return 'te-IN';
+ if(/^[\\u0900-\\u097F]/.test(lastReply))return 'hi-IN';
+ return lastReplyLang||'en-IN';
+}
+function findVoice(lang){
+ const chosen=document.getElementById('voiceChoice').value;
+ if(chosen!=='auto')return availableVoices[Number(chosen)]||null;
+ const base=lang.split('-')[0].toLowerCase();
+ return availableVoices.find(v=>v.lang.toLowerCase()===lang.toLowerCase())||availableVoices.find(v=>v.lang.toLowerCase().startsWith(base+'-'))||null;
+}
+function updateVoiceHelp(){
+ const lang=targetSpeechLanguage(),base=lang.split('-')[0].toLowerCase(),matches=availableVoices.filter(v=>v.lang.toLowerCase().startsWith(base));
+ const help=document.getElementById('voiceHelp');
+ if(matches.length)help.textContent=matches.length+' matching '+(base==='te'?'Telugu':base==='hi'?'Hindi':'English')+' voice(s) available on this device.';
+ else help.textContent='No '+(base==='te'?'Telugu':base==='hi'?'Hindi':'English')+' speech voice is currently reported by this browser. Install or enable a matching system voice, or use a Telugu-capable speech service.';
+}
+function speakText(text,lang){
+ if(!text){setStatus('There is no response to read yet.','error');return;}
+ if(!('speechSynthesis'in window)||!('SpeechSynthesisUtterance'in window)){setStatus('Spoken responses are not supported by this browser. Use your device screen reader instead.','error');return;}
  window.speechSynthesis.cancel();
- const utterance=new SpeechSynthesisUtterance(lastReply);utterance.lang=lastReplyLang;
- const voices=window.speechSynthesis.getVoices();const base=lastReplyLang.split('-')[0].toLowerCase();
- const match=voices.find(v=>v.lang.toLowerCase()===lastReplyLang.toLowerCase())||voices.find(v=>v.lang.toLowerCase().startsWith(base+'-'));
- if(match)utterance.voice=match;
- utterance.onstart=()=>{speechControls(true,false);setStatus('Reading the response aloud.','listening')};
+ const voice=findVoice(lang),base=lang.split('-')[0].toLowerCase();
+ if(!voice||!voice.lang.toLowerCase().startsWith(base)){
+  updateVoiceHelp();setStatus('No matching '+(base==='te'?'Telugu':base==='hi'?'Hindi':'English')+' voice is available on this device. I have not played the text using a mismatched voice. Please enable a matching system voice and refresh.','error');return;
+ }
+ const utterance=new SpeechSynthesisUtterance(text);utterance.lang=lang;utterance.voice=voice;
+ utterance.onstart=()=>{speechControls(true,false);setStatus('Speaking with '+voice.name+'.','listening')};
  utterance.onpause=()=>speechControls(true,true);
  utterance.onresume=()=>speechControls(true,false);
  utterance.onend=()=>{speechControls(false,false);setStatus('Finished reading the response.')};
- utterance.onerror=()=>{speechControls(false,false);setStatus('Speech playback could not start. Try your device screen reader instead.','error')};
+ utterance.onerror=e=>{speechControls(false,false);setStatus('Speech playback failed ('+e.error+'). Try another matching voice or your device screen reader.','error')};
  window.speechSynthesis.speak(utterance);
 }
+function speakReply(){speakText(lastReply,targetSpeechLanguage())}
+document.getElementById('testVoice').addEventListener('click',()=>{
+ const lang=language.value==='te'?'te-IN':language.value==='hi'?'hi-IN':'en-IN';
+ const sample=lang==='te-IN'?'నమస్కారం. నేను వేదిక్ సహాయక్. మీకు ఎలా సహాయం చేయగలను?':lang==='hi-IN'?'नमस्कार। मैं वैदिक सहायक हूँ। मैं आपकी कैसे मदद कर सकता हूँ?':'Namaskaram. I am Vedic Sahayak. How may I help you?';
+ speakText(sample,lang);
+});
+document.getElementById('voiceChoice').addEventListener('change',updateVoiceHelp);
+language.addEventListener('change',updateVoiceHelp);
+if('speechSynthesis'in window){refreshVoices();window.speechSynthesis.onvoiceschanged=refreshVoices;setTimeout(refreshVoices,500);setTimeout(refreshVoices,1500)}else{document.getElementById('voiceHelp').textContent='This browser does not provide speech synthesis.'}
 document.getElementById('readAloud').addEventListener('click',speakReply);
 document.getElementById('pauseSpeech').addEventListener('click',()=>{if(!('speechSynthesis'in window))return;if(window.speechSynthesis.paused){window.speechSynthesis.resume()}else if(window.speechSynthesis.speaking){window.speechSynthesis.pause()}});
 document.getElementById('stopSpeech').addEventListener('click',()=>{if('speechSynthesis'in window)window.speechSynthesis.cancel();speechControls(false,false);setStatus('Spoken response stopped.')});
@@ -140,7 +185,7 @@ async function ask(){
  try{
   const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:q,language:language.value})});
   const data=await r.json();if(!r.ok)throw new Error(data.detail||'The AI service is unavailable.');
-  lastReply=data.reply;lastReplyLang=language.value==='te'?'te-IN':language.value==='hi'?'hi-IN':language.value==='en'?'en-IN':(/^[\\u0C00-\\u0C7F]/.test(data.reply)?'te-IN':/^[\\u0900-\\u097F]/.test(data.reply)?'hi-IN':'en-IN');
+  lastReply=data.reply;lastReplyLang=targetSpeechLanguage();
   addMessage(data.reply,'bot');document.getElementById('disclaimer').textContent=data.disclaimer||'';
   document.getElementById('readAloud').disabled=!('speechSynthesis'in window);
   speechControls(false,false);
