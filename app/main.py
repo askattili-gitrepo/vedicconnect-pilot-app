@@ -2,11 +2,13 @@ import os
 import logging
 import re
 import secrets
+import hashlib
+import hmac
 from pathlib import Path
 from typing import Optional
 
 import httpx
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -316,6 +318,51 @@ class Membership(Base):
     payment_status: Mapped[str] = mapped_column(String(24), nullable=False, default="not_applicable")
 
 
+class SuperAdmin(Base):
+    __tablename__ = "super_admins"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    full_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    email: Mapped[str] = mapped_column(String(254), unique=True, nullable=False, index=True)
+    password_salt: Mapped[str] = mapped_column(String(64), nullable=False)
+    password_hash: Mapped[str] = mapped_column(String(256), nullable=False)
+    role: Mapped[str] = mapped_column(String(32), nullable=False, default="super_admin")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+
+
+class AdminSession(Base):
+    __tablename__ = "admin_sessions"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    admin_id: Mapped[int] = mapped_column(ForeignKey("super_admins.id", ondelete="CASCADE"), nullable=False, index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+
+
+def password_digest(password: str, salt_hex: str) -> str:
+    return hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), bytes.fromhex(salt_hex), 310000).hex()
+
+
+def session_digest(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def require_admin(request: Request) -> SuperAdmin:
+    token = request.cookies.get("vedicconnect_admin_session", "")
+    if not token or SessionLocal is None:
+        raise HTTPException(status_code=401, detail="Please sign in to the Super Admin account.")
+    with SessionLocal() as session:
+        row = session.scalar(select(AdminSession).where(AdminSession.token_hash == session_digest(token)))
+        if row is None or row.expires_at <= datetime.now(timezone.utc):
+            if row is not None:
+                session.delete(row)
+                session.commit()
+            raise HTTPException(status_code=401, detail="Your administrator session has expired. Please sign in again.")
+        admin = session.get(SuperAdmin, row.admin_id)
+        if admin is None:
+            raise HTTPException(status_code=401, detail="Administrator account is unavailable.")
+        return admin
+
+
 @app.on_event("startup")
 def initialise_database():
     if engine is None or SessionLocal is None:
@@ -442,9 +489,82 @@ def require_admin(authorization: Optional[str]) -> None:
         raise HTTPException(status_code=401, detail="Administrator authentication required.")
 
 
+
+
+class AdminSetupRequest(BaseModel):
+    setup_token: str = Field(min_length=24, max_length=256)
+    full_name: str = Field(min_length=2, max_length=160)
+    email: str = Field(min_length=5, max_length=254)
+    password: str = Field(min_length=12, max_length=128)
+
+
+class AdminLoginRequest(BaseModel):
+    email: str = Field(min_length=5, max_length=254)
+    password: str = Field(min_length=1, max_length=128)
+
+
+@app.post("/api/admin/setup")
+def setup_super_admin(req: AdminSetupRequest):
+    if SessionLocal is None:
+        raise HTTPException(status_code=503, detail="Database is not configured.")
+    expected_token = os.getenv("VEDICCONNECT_ADMIN_SETUP_TOKEN", "")
+    expected_email = os.getenv("VEDICCONNECT_SUPERADMIN_EMAIL", "askattili@gmail.com").strip().lower()
+    if not expected_token or not hmac.compare_digest(req.setup_token, expected_token):
+        raise HTTPException(status_code=401, detail="Invalid administrator setup credential.")
+    email = req.email.strip().lower()
+    if email != expected_email:
+        raise HTTPException(status_code=400, detail="Use the configured Super Admin email address.")
+    with SessionLocal() as session:
+        if session.scalar(select(SuperAdmin.id).limit(1)) is not None:
+            raise HTTPException(status_code=409, detail="Super Admin setup has already been completed.")
+        salt = secrets.token_bytes(16).hex()
+        admin = SuperAdmin(full_name=req.full_name.strip(), email=email, password_salt=salt,
+                           password_hash=password_digest(req.password, salt), role="super_admin")
+        session.add(admin)
+        session.commit()
+    return {"status": "created", "message": "Super Admin account created. Please sign in."}
+
+
+@app.post("/api/admin/login")
+def admin_login(req: AdminLoginRequest, response: Response):
+    if SessionLocal is None:
+        raise HTTPException(status_code=503, detail="Database is not configured.")
+    with SessionLocal() as session:
+        admin = session.scalar(select(SuperAdmin).where(SuperAdmin.email == req.email.strip().lower()))
+        valid = admin is not None and hmac.compare_digest(password_digest(req.password, admin.password_salt), admin.password_hash)
+        if not valid:
+            raise HTTPException(status_code=401, detail="Email or password is incorrect.")
+        token = secrets.token_urlsafe(48)
+        expires = datetime.now(timezone.utc) + timedelta(hours=8)
+        session.add(AdminSession(admin_id=admin.id, token_hash=session_digest(token), expires_at=expires))
+        session.commit()
+        response.set_cookie("vedicconnect_admin_session", token, httponly=True, secure=True,
+                            samesite="strict", max_age=28800, path="/")
+        return {"status": "ok", "admin": {"full_name": admin.full_name, "email": admin.email, "role": admin.role}}
+
+
+@app.get("/api/admin/me")
+def admin_me(request: Request):
+    admin = require_admin(request)
+    return {"admin": {"full_name": admin.full_name, "email": admin.email, "role": admin.role}}
+
+
+@app.post("/api/admin/logout")
+def admin_logout(request: Request, response: Response):
+    token = request.cookies.get("vedicconnect_admin_session", "")
+    if token and SessionLocal is not None:
+        with SessionLocal() as session:
+            row = session.scalar(select(AdminSession).where(AdminSession.token_hash == session_digest(token)))
+            if row is not None:
+                session.delete(row)
+                session.commit()
+    response.delete_cookie("vedicconnect_admin_session", path="/", secure=True, httponly=True, samesite="strict")
+    return {"status": "ok", "message": "Signed out."}
+
+
 @app.get("/api/admin/members")
-def admin_members(authorization: Optional[str] = Header(default=None)):
-    require_admin(authorization)
+def admin_members(request: Request):
+    require_admin(request)
     if SessionLocal is None:
         raise HTTPException(status_code=503, detail="Database is not configured.")
     with SessionLocal() as session:
@@ -458,8 +578,8 @@ def admin_members(authorization: Optional[str] = Header(default=None)):
 
 
 @app.post("/api/admin/members/{member_id}/approve")
-def approve_member(member_id: int, authorization: Optional[str] = Header(default=None)):
-    require_admin(authorization)
+def approve_member(member_id: int, request: Request):
+    require_admin(request)
     if SessionLocal is None:
         raise HTTPException(status_code=503, detail="Database is not configured.")
     with SessionLocal() as session:
@@ -488,8 +608,8 @@ def admin_dashboard_page():
 
 
 @app.get("/api/admin/dashboard")
-def admin_dashboard_data(authorization: Optional[str] = Header(default=None)):
-    require_admin(authorization)
+def admin_dashboard_data(request: Request):
+    require_admin(request)
     if SessionLocal is None:
         raise HTTPException(status_code=503, detail="Database is not configured.")
     now = datetime.now(timezone.utc)
@@ -561,8 +681,8 @@ def admin_dashboard_data(authorization: Optional[str] = Header(default=None)):
 
 
 @app.post("/api/admin/members/{member_id}/reject")
-def reject_member(member_id: int, authorization: Optional[str] = Header(default=None)):
-    require_admin(authorization)
+def reject_member(member_id: int, request: Request):
+    require_admin(request)
     if SessionLocal is None:
         raise HTTPException(status_code=503, detail="Database is not configured.")
     with SessionLocal() as session:
