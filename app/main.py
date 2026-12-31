@@ -18,12 +18,14 @@ from datetime import date, datetime, timedelta, timezone
 from sqlalchemy import Boolean, Date, DateTime, ForeignKey, String, create_engine, select, inspect, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
+from app.brand import get_brand_config, get_public_brand_config
+
 logger = logging.getLogger("vedicconnect.tts")
 
 APP_DIR = Path(__file__).parent
 STATIC_DIR = APP_DIR.parent / "static"
 
-app = FastAPI(title="VedicConnect API", version="0.3.0")
+app = FastAPI(title=f"{get_brand_config()['brand']['name']} API", version="0.3.0")
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 
@@ -38,7 +40,7 @@ class ChatResponse(BaseModel):
     disclaimer: Optional[str] = None
 
 
-SYSTEM_PROMPT = """You are Vedic Sahayak, the friendly and respectful AI companion inside VedicConnect.
+SYSTEM_PROMPT = """You are Vedic Sahayak, the friendly and respectful AI companion inside Dharma-Setu.
 Your purpose is to help families, purohits and the elderly engage with Sanatana Dharma and traditional services.
 Speak naturally and warmly. Support Telugu, English and Hindi; reply in the language the user uses.
 Use simple, accessible language, especially when speaking with elderly users. Keep answers concise unless asked for detail.
@@ -72,9 +74,21 @@ async def home():
     return FileResponse(STATIC_DIR / "index.html")
 
 
+@app.get("/api/brand")
+async def brand_config():
+    """Public, non-secret brand and notification readiness configuration."""
+    return get_public_brand_config()
+
+
 @app.get("/health")
 async def health():
-    return {"status": "ok", "service": "vedicconnect", "version": "0.3.0"}
+    config = get_brand_config()
+    return {
+        "status": "ok",
+        "service": config["application"]["internal_name"],
+        "brand": config["brand"]["name"],
+        "version": "0.3.0",
+    }
 
 
 @app.post("/api/chat", response_model=ChatResponse)
