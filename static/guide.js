@@ -71,6 +71,9 @@
     panel.querySelector('[data-guide-close]').focus();
   }
   function build() {
+    const style = document.createElement('style');
+    style.textContent = '.guide-overlay{position:fixed;inset:0;z-index:80;background:#101827d9;display:grid;place-items:center;padding:16px}.guide-overlay[hidden]{display:none}.guide-panel{width:min(100%,620px);max-height:92vh;overflow:auto;background:#fffaf1;color:#252b36;border:2px solid #e0ad5c;border-radius:22px;padding:22px;box-shadow:0 20px 70px #0007}.guide-top{display:flex;justify-content:space-between;align-items:center;font-size:28px;color:#24334f}.guide-close{width:48px;height:48px;border-radius:50%;border:1px solid #c9cdd4;background:#fff;font-size:26px}.guide-panel h2{color:#24334f;font-size:clamp(22px,4vw,28px);margin:10px 0}.guide-body{font-size:18px;line-height:1.65}.guide-body h3{font-size:20px;margin:18px 0 5px}.guide-counter{color:#596273;font-weight:650}.guide-actions{display:flex;flex-wrap:wrap;gap:9px}.guide-actions button,.guide-replay{min-height:48px;padding:11px 15px;border:1px solid #aeb7c4;border-radius:12px;background:#fff;color:#24334f;font-weight:700}.guide-actions .guide-primary{background:#24334f;color:#fff;border-color:#24334f}.guide-actions button:focus-visible,.guide-close:focus-visible,.guide-replay:focus-visible{outline:3px solid #075fcc;outline-offset:3px}.guide-replay{position:fixed;left:12px;bottom:max(14px,env(safe-area-inset-bottom));z-index:16;box-shadow:0 4px 16px #17243b30;background:#fffaf1}@media(prefers-reduced-motion:reduce){.guide-overlay *{scroll-behavior:auto!important;animation:none!important;transition:none!important}}';
+    document.head.append(style);
     panel = document.createElement('section');
     panel.id = 'dharmasetuGuide'; panel.className = 'guide-overlay'; panel.hidden = true;
     panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-modal', 'true'); panel.setAttribute('aria-labelledby', 'guideTitle');
