@@ -138,7 +138,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
   <div class="mode-picker" role="group" aria-label="Choose how to interact with Vedic Sahayak"><button class="control mode-choice" id="chooseVoiceMode" type="button" aria-pressed="false">🎙 Voice</button><button class="control mode-choice" id="chooseTextMode" type="button" aria-pressed="false">⌨️ Text</button></div>
   <p class="small" id="modeHint">Choose Voice or Text to begin. You can switch at any time.</p>
   <div class="sahayak-modes">
-    <section class="sahayak-mode voice-mode" id="voiceModePanel" aria-labelledby="voiceModeTitle" hidden aria-labelledby="voiceModeTitle">
+    <section class="sahayak-mode voice-mode" id="voiceModePanel" aria-labelledby="voiceModeTitle" hidden>
       <h3 id="voiceModeTitle">🎙 Voice conversation</h3>
       <p>Speak naturally. Vedic Sahayak will answer aloud.</p>
       <button class="control gold voice-start" id="listenButton" type="button">Tap to speak</button>
@@ -218,7 +218,7 @@ function selectInteractionMode(mode){
 document.getElementById('chooseVoiceMode').addEventListener('click',()=>selectInteractionMode('voice'));
 document.getElementById('chooseTextMode').addEventListener('click',()=>selectInteractionMode('text'));
 document.getElementById('listenButton').addEventListener('click',startListening);
-function speechControls(speaking,paused){document.getElementById('pauseSpeech').disabled=!speaking;document.getElementById('pauseSpeech').textContent=paused?'Resume audio':'Pause audio';document.getElementById('stopSpeech').disabled=!speaking;}
+function speechControls(speaking,paused){const player=document.getElementById('cloudAudio');if(!player)return;if(speaking)player.setAttribute('controls','controls');}
 function refreshVoices(){
  if(!('speechSynthesis'in window))return;
  availableVoices=window.speechSynthesis.getVoices()||[];
@@ -270,7 +270,6 @@ async function prepareCloudAudio(text,lang){
  const voiceGender=document.getElementById('cloudVoiceChoice').value;
  const cloudVoice=lang==='te-IN'?(voiceGender==='male'?'te-IN-MohanNeural':'te-IN-ShrutiNeural'):lang==='hi-IN'?(voiceGender==='male'?'hi-IN-MadhurNeural':'hi-IN-SwaraNeural'):(voiceGender==='male'?'en-IN-PrabhatNeural':'en-IN-NeerjaNeural');
  setStatus('Preparing spoken response…','listening');
- document.getElementById('readAloud').disabled=true;
  try{
   const response=await fetch('/api/tts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text,language:lang,voice:cloudVoice})});
   if(!response.ok){let detail='Cloud speech is unavailable.';try{const data=await response.json();detail=data.detail||detail}catch(e){}throw new Error(detail)}
@@ -282,7 +281,6 @@ async function prepareCloudAudio(text,lang){
   setStatus('Vedic Sahayak is speaking…','listening');
   try{await player.play();}catch(playError){setStatus('Your answer is ready. Tap the audio button below to listen.','listening');player.setAttribute('controls','controls');player.focus();}
  }catch(err){setStatus(err.message+' Your written response is still available.','error')}
- finally{document.getElementById('readAloud').disabled=!lastReply;}
 }
 document.getElementById('testVoice').addEventListener('click',()=>{
  const lang=language.value==='te'?'te-IN':language.value==='hi'?'hi-IN':'en-IN';
@@ -292,9 +290,6 @@ document.getElementById('testVoice').addEventListener('click',()=>{
 document.getElementById('voiceChoice').addEventListener('change',updateVoiceHelp);
 language.addEventListener('change',()=>{updateVoiceHelp();if(backdrop.classList.contains('open')){setStatus('Updating your welcome in the selected language…');loadNityaWelcome().then(()=>setStatus('Your welcome is ready in the selected language.'));}});
 if('speechSynthesis'in window){refreshVoices();window.speechSynthesis.onvoiceschanged=refreshVoices;setTimeout(refreshVoices,500);setTimeout(refreshVoices,1500)}else{document.getElementById('voiceHelp').textContent='This browser does not provide speech synthesis.'}
-document.getElementById('readAloud').addEventListener('click',()=>prepareCloudAudio(lastReply,targetSpeechLanguage()));
-document.getElementById('pauseSpeech').addEventListener('click',()=>{const player=document.getElementById('cloudAudio');if(player.paused)player.play().catch(()=>setStatus('Tap Play in the audio player to resume.','error'));else player.pause();});
-document.getElementById('stopSpeech').addEventListener('click',()=>{const player=document.getElementById('cloudAudio');player.pause();player.currentTime=0;speechControls(false,false);setStatus('Spoken response stopped.')});
 document.getElementById('cloudAudio').addEventListener('play',()=>speechControls(true,false));
 document.getElementById('cloudAudio').addEventListener('pause',()=>{const p=document.getElementById('cloudAudio');if(!p.ended&&p.currentTime>0)speechControls(true,true);else speechControls(false,false)});
 document.getElementById('cloudAudio').addEventListener('ended',()=>{speechControls(false,false);if(document.getElementById('conversationMode').checked){setStatus('Would you like to know anything else? I am listening…','listening');setTimeout(()=>{if(document.getElementById('conversationMode').checked&&backdrop.classList.contains('open'))startListening();},450);}else setStatus('Finished playing. You can ask another question whenever you are ready.')});
@@ -308,7 +303,6 @@ async function ask(fromVoice=false){
   let data={};try{data=await r.json()}catch(parseError){throw new Error('The AI service returned an unreadable response (HTTP '+r.status+').')}if(!r.ok)throw new Error(data.detail||('The AI service returned HTTP '+r.status+'.'));
   lastReply=data.reply;lastReplyLang=targetSpeechLanguage();
   addMessage(data.reply,'bot');document.getElementById('disclaimer').textContent=data.disclaimer||'';
-  document.getElementById('readAloud').disabled=false;
   speechControls(false,false);
   if(fromVoice){
    // Voice mode automatically prepares and plays the spoken answer.
@@ -393,7 +387,7 @@ function applyLanguage(code){
  const consent=document.querySelector('.consent-row');if(consent){const cb=consent.querySelector('input');consent.textContent='';consent.append(cb,document.createTextNode(d.consent))}
  set('#registerButton',d.submit);set('#registrationStatus',d.pending);set('footer',d.footer);
  set('#dialogHelp',d.dialogHelp);set('label[for="language"]',d.conversation);set('label[for="cloudVoiceChoice"]',d.cloud);set('label[for="voiceChoice"]',d.device);set('#testVoice',d.test);set('#voiceStatus',d.ready);set('label[for="prompt"]',d.message);document.getElementById('prompt').placeholder=d.placeholder;
- set('#listenButton',d.start);set('#sendButton',d.send);set('#readAloud',d.read);set('#pauseSpeech',d.pause);set('#stopSpeech',d.stop);set('#closeDialog', '×');document.getElementById('closeDialog').setAttribute('aria-label',d.close);
+ set('#listenButton',d.start);set('#sendButton',d.send);set('#closeDialog', '×');document.getElementById('closeDialog').setAttribute('aria-label',d.close);
  document.querySelector('#companionDock .companion-label span').textContent=d.dock;
  const lang=document.getElementById('language');lang.value=code;document.getElementById('regLanguage').value=code;
  const panel=document.getElementById('nityaWelcome');if(panel){const h=panel.querySelector('h3');if(h)h.textContent=d.welcome}
