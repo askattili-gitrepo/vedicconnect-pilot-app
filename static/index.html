@@ -152,7 +152,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 (function(){
 const backdrop=document.getElementById('dialogBackdrop'),dialog=document.getElementById('sahayakDialog'),openButton=document.getElementById('openSahayak'),closeButton=document.getElementById('closeDialog'),prompt=document.getElementById('prompt'),status=document.getElementById('voiceStatus'),messages=document.getElementById('messages'),language=document.getElementById('language');
 let recognition=null,returnFocus=null,isListening=false,lastReply='',lastReplyLang='en-IN',availableVoices=[],cloudAudioUrl=null;
-function setStatus(text,kind){status.textContent=text;status.className='status'+(kind?' '+kind:'')}
+function setStatus(text,kind){const d=window.vedicconnectCopy||{};const map={'Preparing your Nitya Dharma Welcome…':d.statusWelcome,'Your welcome is ready. Speak or type your question.':d.statusReady,'Your welcome is ready in the selected language.':d.statusUpdated,'Listening now. Speak your question.':d.statusListening,'Voice captured. Review your message, then press Send question.':d.statusCaptured,'Voice input is not supported in this browser. Please type your question or try a supported browser.':d.statusNoVoice,'Vedic Sahayak is preparing a response.':d.statusPreparing,'Response ready. Choose Read response aloud to prepare cloud audio, then tap Play.':d.statusResponse};status.textContent=map[text]||text;status.className='status'+(kind?' '+kind:'')}
 async function openDialog(question){returnFocus=document.activeElement;backdrop.classList.add('open');dialog.focus();if(question)prompt.value=question;setStatus('Preparing your Nitya Dharma Welcome…');await loadNityaWelcome();setStatus('Your welcome is ready. Speak or type your question.');}
 async function loadNityaWelcome(){
  const panel=document.getElementById('nityaWelcome');
@@ -166,13 +166,13 @@ async function loadNityaWelcome(){
   panel.replaceChildren();
   const title=document.createElement('h3');title.textContent=w.greeting;panel.appendChild(title);
   const wish=document.createElement('p');wish.textContent=w.wish;panel.appendChild(wish);
-  const ptitle=document.createElement('strong');ptitle.textContent='Today’s Panchangam';panel.appendChild(ptitle);
+  const ptitle=document.createElement('strong');ptitle.textContent=(window.vedicconnectCopy&&window.vedicconnectCopy.panchang)||'Today’s Panchangam';panel.appendChild(ptitle);
   const pmsg=document.createElement('p');pmsg.textContent=w.panchang.message;panel.appendChild(pmsg);
   const meta=document.createElement('div');meta.className='welcome-muted';meta.textContent=(w.panchang.location||'Location not set')+' · '+w.panchang.date+' · Drik-based data pending licensed provider configuration';panel.appendChild(meta);
-  const vtitle=document.createElement('strong');vtitle.textContent='Dharma reflection · '+w.reflection.reference;vtitle.style.display='block';vtitle.style.marginTop='10px';panel.appendChild(vtitle);
+  const vtitle=document.createElement('strong');vtitle.textContent=((window.vedicconnectCopy&&window.vedicconnectCopy.reflection)||'Dharma reflection')+' · '+w.reflection.reference;vtitle.style.display='block';vtitle.style.marginTop='10px';panel.appendChild(vtitle);
   const verse=document.createElement('p');verse.textContent=w.reflection.text;panel.appendChild(verse);
   const meaning=document.createElement('p');meaning.textContent=w.reflection.meaning;panel.appendChild(meaning);
-  const welcomeLanguage=w.language||preferred;const welcomeLocale=welcomeLanguage==='te'?'te-IN':welcomeLanguage==='hi'?'hi-IN':'en-IN';const speak=document.createElement('button');speak.type='button';speak.className='control gold';speak.textContent='Hear today’s welcome';speak.addEventListener('click',()=>prepareCloudAudio(w.spoken_text,welcomeLocale));panel.appendChild(speak);
+  const welcomeLanguage=w.language||preferred;const welcomeLocale=welcomeLanguage==='te'?'te-IN':welcomeLanguage==='hi'?'hi-IN':'en-IN';const speak=document.createElement('button');speak.type='button';speak.className='control gold';speak.textContent=(window.vedicconnectCopy&&window.vedicconnectCopy.hear)||'Hear today’s welcome';speak.addEventListener('click',()=>prepareCloudAudio(w.spoken_text,welcomeLocale));panel.appendChild(speak);
  }catch(e){panel.textContent='Namaskaram 🙏 Your daily Dharma welcome is temporarily unavailable. Please continue with Vedic Sahayak.';}
 }
 function closeDialog(){stopListening();if('speechSynthesis'in window)window.speechSynthesis.cancel();backdrop.classList.remove('open');if(returnFocus)returnFocus.focus();}
@@ -182,14 +182,14 @@ closeButton.addEventListener('click',closeDialog);
 backdrop.addEventListener('click',e=>{if(e.target===backdrop)closeDialog()});
 document.addEventListener('keydown',e=>{if(!backdrop.classList.contains('open'))return;if(e.key==='Escape'){closeDialog();return;}if(e.key==='Tab'){const els=dialog.querySelectorAll('button:not(:disabled),textarea,select');const first=els[0],last=els[els.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}});
 document.querySelectorAll('[data-question]').forEach(b=>b.addEventListener('click',()=>openDialog(b.dataset.question)));
-function addMessage(text,who){const el=document.createElement('div');el.className='msg '+who;el.textContent=(who==='user'?'You: ':'Vedic Sahayak: ')+text;messages.appendChild(el);return el;}
-function stopListening(){if(recognition&&isListening){try{recognition.stop()}catch(e){}}isListening=false;document.getElementById('listenButton').textContent='Start listening';}
+function addMessage(text,who){const el=document.createElement('div');el.className='msg '+who;const d=window.vedicconnectCopy||{};el.textContent=(who==='user'?(d.you||'You: '):(d.sahayak||'Vedic Sahayak: '))+text;messages.appendChild(el);return el;}
+function stopListening(){if(recognition&&isListening){try{recognition.stop()}catch(e){}}isListening=false;document.getElementById('listenButton').textContent=(window.vedicconnectCopy&&window.vedicconnectCopy.start)||'Start listening';}
 function startListening(){
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
  if(!SR){setStatus('Voice input is not supported in this browser. Please type your question or try a supported browser.','error');return;}
  if(isListening){stopListening();setStatus('Listening stopped.');return;}
  recognition=new SR();recognition.lang=language.value==='auto'?'te-IN':language.value==='te'?'te-IN':language.value==='hi'?'hi-IN':'en-IN';recognition.interimResults=true;recognition.continuous=false;
- recognition.onstart=()=>{isListening=true;document.getElementById('listenButton').textContent='Stop listening';setStatus('Listening now. Speak your question.','listening')};
+ recognition.onstart=()=>{isListening=true;document.getElementById('listenButton').textContent=(window.vedicconnectCopy&&window.vedicconnectCopy.stop)||'Stop listening';setStatus('Listening now. Speak your question.','listening')};
  recognition.onresult=e=>{let transcript='';for(let i=e.resultIndex;i<e.results.length;i++)transcript+=e.results[i][0].transcript;prompt.value=transcript;};
  recognition.onerror=e=>{isListening=false;document.getElementById('listenButton').textContent='Start listening';setStatus('Microphone or speech recognition issue: '+e.error+'. You can type your question instead.','error')};
  recognition.onend=()=>{isListening=false;document.getElementById('listenButton').textContent='Start listening';if(prompt.value.trim())setStatus('Voice captured. Review your message, then press Send question.');else setStatus('Listening ended. You can try again or type your question.')};
@@ -310,7 +310,7 @@ if(registrationForm){
    consent:true
   };
   registerButton.disabled=true;
-  registrationStatus.className='small';registrationStatus.textContent='Submitting your registration…';
+  registrationStatus.className='small';registrationStatus.textContent=(window.vedicconnectCopy&&window.vedicconnectCopy.registering)||'Submitting your registration…';
   try{
    const response=await fetch('/api/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
    let data={};try{data=await response.json()}catch(e){}
@@ -332,7 +332,7 @@ if(registrationForm){
     }
     throw new Error(readable);
    }
-   registrationStatus.className='small success';registrationStatus.textContent='Registration successful! Thank you for joining the VedicConnect founding community. Your application has been received and is now awaiting our team’s review.'+(typeof data.registration_ref==='string'?'\nYour confirmation reference: '+data.registration_ref+'\nPlease save this reference for future communication.':'');
+   registrationStatus.className='small success';registrationStatus.textContent=(window.vedicconnectCopy&&window.vedicconnectCopy.registrationSuccess)||'Registration successful! Thank you for joining the VedicConnect founding community. Your application has been received and is now awaiting our team’s review.'+(typeof data.registration_ref==='string'?'\nYour confirmation reference: '+data.registration_ref+'\nPlease save this reference for future communication.':'');
    registrationForm.reset();
   }catch(error){
    registrationStatus.className='small error';registrationStatus.textContent=(error&&typeof error.message==='string'&&error.message.trim())?error.message:'Registration could not be submitted. Please try again.';
