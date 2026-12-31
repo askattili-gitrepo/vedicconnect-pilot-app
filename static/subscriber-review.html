@@ -51,4 +51,5 @@ h1{font-size:24px;color:var(--navy);margin:0 0 5px}h2{font-size:17px;color:var(-
  async function decide(action){const verb=action==='approve'?'approve':'reject';if(!confirm('Confirm that you want to '+verb+' this subscriber application?'))return;el('approve').disabled=true;el('reject').disabled=true;try{const d=await api('/api/admin/members/'+id+'/'+action,{method:'POST'});note(d.message||'Application updated.');await load()}catch(e){note(e.message,true);el('approve').disabled=false;el('reject').disabled=false}}
  el('back').addEventListener('click',()=>location.href='/admin');el('approve').addEventListener('click',()=>decide('approve'));el('reject').addEventListener('click',()=>decide('reject'));load();
 })();
-</script></body></html>
+</script><script src="/static/brand.js" defer></script>
+</body></html>
