@@ -34,7 +34,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 .helper{color:var(--muted);font-size:14px;margin:10px 0}.status{padding:10px 12px;border-radius:10px;background:#eef2f6;color:#293b56;font-size:14px;margin:12px 0}
 .status[aria-live]{min-height:44px}.status.listening{background:#e4f2e9;color:#174a31}.status.error{background:#fff0e8;color:#743b1d}
 #prompt{width:100%;min-height:90px;border:1px solid #c9cdd4;border-radius:12px;padding:12px;resize:vertical;color:var(--ink)}
-.controls{display:flex;flex-wrap:wrap;gap:9px;margin-top:10px}.control{min-height:46px;padding:10px 15px;border-radius:12px;border:1px solid #c9ced6;background:#f2f4f7;color:var(--navy);font-weight:650}
+.controls{display:flex;flex-wrap:wrap;gap:9px;margin-top:10px}.sahayak-modes{display:grid;grid-template-columns:1fr;gap:14px;margin:16px 0}.sahayak-mode{border:1px solid #d9dfe7;border-radius:16px;padding:16px;background:#fff}.sahayak-mode h3{margin:0 0 5px;color:var(--navy);font-size:19px}.sahayak-mode p{margin:5px 0 12px;color:var(--muted);font-size:14px}.voice-mode{background:#fbf5e9;border-color:#e7d2ad}.voice-start{width:100%;min-height:58px;font-size:18px}.conversation-toggle{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:14px;font-weight:650}.conversation-toggle input{width:22px;height:22px;accent-color:var(--navy)}.text-mode textarea{margin:4px 0 10px}@media(min-width:620px){.sahayak-modes{grid-template-columns:1fr 1fr}}.control{min-height:46px;padding:10px 15px;border-radius:12px;border:1px solid #c9ced6;background:#f2f4f7;color:var(--navy);font-weight:650}
 .control.primary{background:var(--navy);color:#fff;border-color:var(--navy)}.control.gold{background:var(--gold);color:#231b10;border-color:var(--gold)}
 .control:disabled{opacity:.55;cursor:not-allowed}.messages{margin-top:14px}.msg{white-space:pre-wrap;overflow-wrap:anywhere;padding:12px 14px;border-radius:14px;margin:9px 0}.msg.user{background:#e9eef5;margin-left:22px}.msg.bot{background:#f4f0e8;margin-right:18px}
 .welcome-card{background:#fbf5e9;border:1px solid #ead7b8;border-radius:14px;padding:14px;margin:12px 0}.welcome-card h3{margin:0 0 6px;color:var(--navy)}.welcome-card p{margin:5px 0}.welcome-muted{font-size:12px;color:var(--muted)}
@@ -135,18 +135,26 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
   <div class="small" id="voiceHelp" role="status" aria-live="polite">Checking voices available on this device…</div>
   <div class="controls"><button class="control" id="testVoice" type="button">Test selected voice</button></div>
   <div class="status" id="voiceStatus" role="status" aria-live="polite" aria-atomic="true">Tap the microphone and speak. Vedic Sahayak will answer aloud automatically.</div>
-  <label for="prompt">Your message</label>
-  <textarea id="prompt" placeholder="You can type your question here…"></textarea>
-  <div class="controls">
-    <button class="control gold" id="listenButton" type="button">🎙 Tap to speak</button>
-    <button class="control primary" id="sendButton" type="button">Send question</button>
-    <button class="control" id="readAloud" type="button" disabled style="display:none">Read response aloud</button>
-    <button class="control" id="pauseSpeech" type="button" disabled style="display:none">Pause / Resume</button>
-    <button class="control" id="stopSpeech" type="button" disabled style="display:none">Stop speaking</button>
+  <div class="sahayak-modes">
+    <section class="sahayak-mode voice-mode" aria-labelledby="voiceModeTitle">
+      <h3 id="voiceModeTitle">🎙 Voice conversation</h3>
+      <p>Speak naturally. Vedic Sahayak will answer aloud.</p>
+      <button class="control gold voice-start" id="listenButton" type="button">Tap to speak</button>
+      <label class="conversation-toggle"><input id="conversationMode" type="checkbox"> Keep conversation going — listen again after each answer</label>
+      <p class="small">Your microphone is active only while listening. You can stop at any time.</p>
+    </section>
+    <section class="sahayak-mode text-mode" aria-labelledby="textModeTitle">
+      <h3 id="textModeTitle">⌨️ Text conversation</h3>
+      <p>Prefer typing? Write your question here.</p>
+      <label class="sr-only" for="prompt">Type your question</label>
+      <textarea id="prompt" placeholder="Type your question here…"></textarea>
+      <button class="control primary" id="sendButton" type="button">Send text question</button>
+    </section>
   </div>
+  <div class="status" id="voiceStatus" role="status" aria-live="polite" aria-atomic="true">Choose Voice conversation or Text conversation to begin.</div>
   <audio id="cloudAudio" controls preload="none" style="display:none;width:100%;margin-top:14px" aria-label="Vedic Sahayak spoken response"></audio>
   <div class="messages" id="messages" aria-live="off" aria-label="Conversation"></div>
-  <p class="small" id="disclaimer">Tap the microphone to speak. Your microphone is only active while you are recording. You can also type your question.</p>
+  <p class="small" id="disclaimer">Voice and text are separate, simple ways to talk with Vedic Sahayak. You can switch whenever you like.</p>
 </section>
 </div>
 <script>
