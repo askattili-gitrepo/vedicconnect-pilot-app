@@ -42,3 +42,8 @@
     console.warn('Brand configuration could not be loaded.', error);
   }
 })();
+/* Load the first-visit accessibility guide after the page markup is available. */
+const guideScript = document.createElement('script');
+guideScript.src = '/static/guide.js';
+guideScript.defer = true;
+document.head.append(guideScript);
