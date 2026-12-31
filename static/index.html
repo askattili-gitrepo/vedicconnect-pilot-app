@@ -140,9 +140,9 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
   <div class="controls">
     <button class="control gold" id="listenButton" type="button">🎙 Tap to speak</button>
     <button class="control primary" id="sendButton" type="button">Send question</button>
-    <button class="control" id="readAloud" type="button" disabled>Read response aloud</button>
-    <button class="control" id="pauseSpeech" type="button" disabled>Pause / Resume</button>
-    <button class="control" id="stopSpeech" type="button" disabled>Stop speaking</button>
+    <button class="control" id="readAloud" type="button" disabled style="display:none">Read response aloud</button>
+    <button class="control" id="pauseSpeech" type="button" disabled style="display:none">Pause / Resume</button>
+    <button class="control" id="stopSpeech" type="button" disabled style="display:none">Stop speaking</button>
   </div>
   <audio id="cloudAudio" controls preload="none" style="display:none;width:100%;margin-top:14px" aria-label="Vedic Sahayak spoken response"></audio>
   <div class="messages" id="messages" aria-live="off" aria-label="Conversation"></div>
