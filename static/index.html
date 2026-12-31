@@ -380,5 +380,69 @@ window.addEventListener('storage',e=>{if(e.key===langKey&&copy[e.newValue])apply
 })();
 </script>
 
+
+<script>
+(function(){
+const extra={
+en:{
+heroPurpose:"Sanātana Dharma knowledge, puja guidance and community connections — all in one place.",
+skip:"Skip to main content",noteTitle:"Founding community preview:",note:"complimentary access for the first 30 days. Some services, including live purohit bookings and payment processing, are being introduced in stages.",
+regLead:"Register your interest in VedicConnect. Founding-community access is complimentary for the first 30 days after approval.",
+voiceAuto:"Automatically choose a matching voice",female:"Female voice — Shruti",male:"Male voice — Mohan",voiceCheck:"Checking voices available on this device…",
+voiceFallback:"Voice input depends on browser support and microphone permission. Your microphone is not activated until you press Start listening.",
+statusUnavailable:"The daily welcome is temporarily unavailable. Please continue with Vedic Sahayak.",
+voiceReady:"Your welcome is ready. Speak or type your question.",stopListening:"Stop listening",startListening:"Start listening",
+langOptions:["Auto-detect","Telugu","English","Hindi"],audioLabel:"Vedic Sahayak spoken response",
+privacy:"I agree that VedicConnect may use these details to process my registration and contact me about membership. I have read the privacy notice.",
+invalid:"Please check the information entered and try again.",duplicate:"This email is already registered. Please contact VedicConnect support.",
+submitted:"Registration successful! Your application is awaiting review.",network:"Registration could not be submitted. Please try again."
+},
+te:{
+heroPurpose:"సనాతన ధర్మ జ్ఞానం, పూజా మార్గదర్శకత్వం, సమాజ అనుసంధానం — అన్నీ ఒకే వేదికపై.",
+skip:"ప్రధాన విషయానికి వెళ్లండి",noteTitle:"ప్రారంభ సభ్యుల కోసం:",note:"ఆమోదం తర్వాత మొదటి 30 రోజులు ఉచిత ప్రవేశం. పురోహితుల ప్రత్యక్ష బుకింగ్‌లు, చెల్లింపులు వంటి కొన్ని సేవలు దశలవారీగా అందుబాటులోకి వస్తాయి.",
+regLead:"వేదిక్‌కనెక్ట్‌లో మీ ఆసక్తిని నమోదు చేయండి. ఆమోదం తర్వాత మొదటి 30 రోజులు ప్రారంభ సభ్యత్వం ఉచితం.",
+voiceAuto:"సరిపోయే వాయిస్‌ను స్వయంచాలకంగా ఎంచుకోండి",female:"మహిళా వాయిస్ — శ్రుతి",male:"పురుష వాయిస్ — మోహన్",voiceCheck:"ఈ పరికరంలో అందుబాటులో ఉన్న వాయిస్‌లను పరిశీలిస్తున్నాము…",
+voiceFallback:"వాయిస్ ఇన్‌పుట్ బ్రౌజర్ మద్దతు మరియు మైక్రోఫోన్ అనుమతిపై ఆధారపడి ఉంటుంది. మీరు వినడం ప్రారంభించు నొక్కే వరకు మైక్రోఫోన్ ప్రారంభం కాదు.",
+statusUnavailable:"నిత్య ధర్మ స్వాగతం ప్రస్తుతం అందుబాటులో లేదు. వేదిక్ సహాయక్‌ను కొనసాగించండి.",
+voiceReady:"మీ స్వాగతం సిద్ధంగా ఉంది. మాట్లాడండి లేదా ప్రశ్న టైప్ చేయండి.",stopListening:"వినడం ఆపండి",startListening:"వినడం ప్రారంభించండి",
+langOptions:["స్వయంచాలకంగా గుర్తించు","తెలుగు","ఇంగ్లీష్","హిందీ"],audioLabel:"వేదిక్ సహాయక్ మాటల సమాధానం",
+privacy:"నా నమోదు మరియు సభ్యత్వ సమాచారం కోసం ఈ వివరాలను ఉపయోగించడానికి వేదిక్‌కనెక్ట్‌కు సమ్మతి ఇస్తున్నాను. గోప్యతా సమాచారాన్ని చదివాను.",
+invalid:"దయచేసి నమోదు చేసిన వివరాలను పరిశీలించి మళ్లీ ప్రయత్నించండి.",duplicate:"ఈ ఇమెయిల్ ఇప్పటికే నమోదైంది. దయచేసి వేదిక్‌కనెక్ట్ సహాయ బృందాన్ని సంప్రదించండి.",
+submitted:"నమోదు విజయవంతమైంది! మీ దరఖాస్తు పరిశీలనలో ఉంది.",network:"నమోదు సమర్పించలేకపోయాము. దయచేసి మళ్లీ ప్రయత్నించండి."
+},
+hi:{
+heroPurpose:"सनातन धर्म का ज्ञान, पूजा मार्गदर्शन और सामुदायिक जुड़ाव — सब एक ही मंच पर।",
+skip:"मुख्य सामग्री पर जाएँ",noteTitle:"संस्थापक समुदाय की झलक:",note:"अनुमोदन के बाद पहले 30 दिनों तक निःशुल्क पहुँच। पुरोहित बुकिंग और भुगतान जैसी कुछ सेवाएँ चरणबद्ध रूप से शुरू की जा रही हैं।",
+regLead:"वेदिककनेक्ट में अपनी रुचि दर्ज करें। अनुमोदन के बाद पहले 30 दिनों की संस्थापक सदस्यता निःशुल्क है।",
+voiceAuto:"उपयुक्त आवाज़ अपने आप चुनें",female:"महिला आवाज़ — श्रुति",male:"पुरुष आवाज़ — माधव",voiceCheck:"इस डिवाइस पर उपलब्ध आवाज़ें जाँची जा रही हैं…",
+voiceFallback:"वॉइस इनपुट ब्राउज़र समर्थन और माइक्रोफ़ोन अनुमति पर निर्भर है। सुनना शुरू करें दबाने तक माइक्रोफ़ोन सक्रिय नहीं होगा।",
+statusUnavailable:"नित्य धर्म स्वागत अभी उपलब्ध नहीं है। कृपया वेदिक सहायक का उपयोग जारी रखें।",
+voiceReady:"आपका स्वागत तैयार है। बोलें या प्रश्न लिखें।",stopListening:"सुनना बंद करें",startListening:"सुनना शुरू करें",
+langOptions:["स्वतः पहचानें","तेलुगु","अंग्रेज़ी","हिंदी"],audioLabel:"वेदिक सहायक का बोलकर दिया गया उत्तर",
+privacy:"मैं सहमत हूँ कि वेदिककनेक्ट मेरे पंजीकरण और सदस्यता संबंधी संपर्क के लिए इन विवरणों का उपयोग कर सकता है। मैंने गोपनीयता सूचना पढ़ ली है।",
+invalid:"कृपया दर्ज की गई जानकारी जाँचकर फिर प्रयास करें.",duplicate:"यह ईमेल पहले से पंजीकृत है। कृपया वेदिककनेक्ट सहायता से संपर्क करें।",
+submitted:"पंजीकरण सफल हुआ! आपका आवेदन समीक्षा की प्रतीक्षा में है।",network:"पंजीकरण जमा नहीं हो सका। कृपया फिर प्रयास करें।"
+}};
+function apply(){
+ const code=localStorage.getItem('vedicconnect.language')||'en',d=extra[code]||extra.en;
+ document.querySelector('.hero-purpose').textContent=d.heroPurpose;
+ document.querySelector('.skip').textContent=d.skip;
+ const note=document.querySelector('.note');if(note){note.replaceChildren();const strong=document.createElement('strong');strong.textContent=d.noteTitle+' ';note.append(strong,document.createTextNode(d.note))}
+ const regLead=document.querySelector('.registration>.lead');if(regLead)regLead.textContent=d.regLead;
+ const consent=document.querySelector('.consent-row');if(consent){const cb=consent.querySelector('input');consent.replaceChildren(cb,document.createTextNode(d.privacy))}
+ const voice=document.getElementById('voiceChoice');if(voice&&voice.options.length)voice.options[0].text=d.voiceAuto;
+ const cloud=document.getElementById('cloudVoiceChoice');if(cloud&&cloud.options.length){cloud.options[0].text=d.female;cloud.options[1].text=d.male}
+ const help=document.getElementById('voiceHelp');if(help&&!help.dataset.detected)help.textContent=d.voiceCheck;
+ const disclaimer=document.getElementById('disclaimer');if(disclaimer)disclaimer.textContent=d.voiceFallback;
+ const audio=document.getElementById('cloudAudio');if(audio)audio.setAttribute('aria-label',d.audioLabel);
+}
+document.querySelectorAll('[data-app-language]').forEach(b=>b.addEventListener('click',()=>setTimeout(apply,0)));
+document.getElementById('language').addEventListener('change',apply);
+window.addEventListener('storage',e=>{if(e.key==='vedicconnect.language')apply()});
+const oldStatus=window.setStatus;
+apply();
+})();
+</script>
+
 </body>
 </html>
