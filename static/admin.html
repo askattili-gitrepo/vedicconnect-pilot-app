@@ -85,4 +85,5 @@ el('refresh').addEventListener('click',()=>load().catch(e=>message(e.message,tru
 el('search').addEventListener('input',renderMembers);el('filter').addEventListener('change',renderMembers);api('/api/admin/me').then(()=>load()).catch(()=>{});
 })();
 </script>
+<script src="/static/brand.js" defer></script>
 </body></html>
