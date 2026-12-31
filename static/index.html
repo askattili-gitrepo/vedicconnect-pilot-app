@@ -201,9 +201,9 @@ function startListening(){
  recognition=new SR();recognition.lang=language.value==='auto'?'te-IN':language.value==='te'?'te-IN':language.value==='hi'?'hi-IN':'en-IN';recognition.interimResults=true;recognition.continuous=false;
  recognition.onstart=()=>{isListening=true;document.getElementById('listenButton').textContent=(window.vedicconnectCopy&&window.vedicconnectCopy.stop)||'Stop listening';setStatus('Listening now. Speak your question.','listening')};
  recognition.onresult=e=>{let transcript='';for(let i=e.resultIndex;i<e.results.length;i++)transcript+=e.results[i][0].transcript;prompt.value=transcript;};
- recognition.onerror=e=>{isListening=false;document.getElementById('listenButton').textContent='Start listening';setStatus('Microphone or speech recognition issue: '+e.error+'. You can type your question instead.','error')};
+ recognition.onerror=e=>{isListening=false;document.getElementById('listenButton').textContent='🎙 Tap to speak';if(e.error==='no-speech'&&document.getElementById('conversationMode').checked){setStatus('I did not hear anything. Tap the microphone to try again, or turn off continuous conversation.','error');}else{setStatus('Microphone or speech recognition issue: '+e.error+'. You can type your question instead.','error')}};
  recognition.onend=()=>{isListening=false;document.getElementById('listenButton').textContent='🎙 Tap to speak';if(prompt.value.trim()){setStatus('Thank you. Vedic Sahayak is preparing your spoken answer…','listening');ask(true);}else setStatus('I did not catch that. Please tap the microphone and try again, or type your question.','error')};
- try{recognition.start()}catch(e){setStatus('Could not start voice input. Please try again or type your question.','error')}
+ try{recognition.start()}catch(e){isListening=false;setStatus('Could not start listening automatically. Please tap the microphone to continue, or use Text mode.','error')}
 }
 function selectInteractionMode(mode){
  const voice=mode==='voice';
@@ -265,6 +265,12 @@ function speakText(text,lang){
  window.speechSynthesis.speak(utterance);
 }
 function speakReply(){speakText(lastReply,targetSpeechLanguage())}
+function conversationFollowup(lang){
+ const base=(lang||'en-IN').split('-')[0].toLowerCase();
+ if(base==='te')return 'ఇంకా ఏమైనా తెలుసుకోవాలనుకుంటున్నారా?';
+ if(base==='hi')return 'क्या आप कुछ और जानना चाहेंगे?';
+ return 'Would you like to know anything else?';
+}
 async function prepareCloudAudio(text,lang){
  if(!text){setStatus('There is no response to read yet.','error');return;}
  const voiceGender=document.getElementById('cloudVoiceChoice').value;
@@ -292,7 +298,7 @@ language.addEventListener('change',()=>{updateVoiceHelp();if(backdrop.classList.
 if('speechSynthesis'in window){refreshVoices();window.speechSynthesis.onvoiceschanged=refreshVoices;setTimeout(refreshVoices,500);setTimeout(refreshVoices,1500)}else{document.getElementById('voiceHelp').textContent='This browser does not provide speech synthesis.'}
 document.getElementById('cloudAudio').addEventListener('play',()=>speechControls(true,false));
 document.getElementById('cloudAudio').addEventListener('pause',()=>{const p=document.getElementById('cloudAudio');if(!p.ended&&p.currentTime>0)speechControls(true,true);else speechControls(false,false)});
-document.getElementById('cloudAudio').addEventListener('ended',()=>{speechControls(false,false);if(document.getElementById('conversationMode').checked){setStatus('Would you like to know anything else? I am listening…','listening');setTimeout(()=>{if(document.getElementById('conversationMode').checked&&backdrop.classList.contains('open'))startListening();},450);}else setStatus('Finished playing. You can ask another question whenever you are ready.')});
+document.getElementById('cloudAudio').addEventListener('ended',()=>{speechControls(false,false);if(document.getElementById('conversationMode').checked&&backdrop.classList.contains('open')){setStatus('I am ready for your next question. Listening will start now…','listening');setTimeout(()=>{if(document.getElementById('conversationMode').checked&&backdrop.classList.contains('open')&&!isListening)startListening();},650);}else setStatus('Finished playing. You can ask another question whenever you are ready.')});
 document.getElementById('conversationMode').addEventListener('change',e=>{setStatus(e.target.checked?'Conversation mode is on. After each spoken answer, Vedic Sahayak will listen for your next question.':'Conversation mode is off. Tap the microphone whenever you want to speak.');});
 async function ask(fromVoice=false){
  const q=prompt.value.trim();if(!q){setStatus('Please speak or type a question first.','error');prompt.focus();return;}
@@ -306,7 +312,7 @@ async function ask(fromVoice=false){
   speechControls(false,false);
   if(fromVoice){
    // Voice mode automatically prepares and plays the spoken answer.
-   await prepareCloudAudio(lastReply,targetSpeechLanguage());
+   const replyLanguage=targetSpeechLanguage();const spokenReply=lastReply+(document.getElementById('conversationMode').checked?' '+conversationFollowup(replyLanguage):'');await prepareCloudAudio(spokenReply,replyLanguage);
   }else{
    setStatus('Your text answer is ready. You can type another question or switch to Voice conversation.');
   }
