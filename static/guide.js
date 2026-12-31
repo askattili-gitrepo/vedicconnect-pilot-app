@@ -50,6 +50,7 @@
   function render() {
     const d = copy[lang] || copy.en, item = d.steps[current];
     title.textContent = d.title;
+    document.getElementById('guideReplay').textContent = d.replay;
     body.replaceChildren();
     const intro = document.createElement('p'); intro.textContent = d.intro; body.append(intro);
     const heading = document.createElement('h3'); heading.textContent = item[0]; body.append(heading);
