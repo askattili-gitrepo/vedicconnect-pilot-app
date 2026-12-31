@@ -134,11 +134,11 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
   </select>
   <div class="small" id="voiceHelp" role="status" aria-live="polite">Checking voices available on this device…</div>
   <div class="controls"><button class="control" id="testVoice" type="button">Test selected voice</button></div>
-  <div class="status" id="voiceStatus" role="status" aria-live="polite" aria-atomic="true">Ready. Press Start listening, or type your question.</div>
+  <div class="status" id="voiceStatus" role="status" aria-live="polite" aria-atomic="true">Tap the microphone and speak. Vedic Sahayak will answer aloud automatically.</div>
   <label for="prompt">Your message</label>
   <textarea id="prompt" placeholder="You can type your question here…"></textarea>
   <div class="controls">
-    <button class="control gold" id="listenButton" type="button">Start listening</button>
+    <button class="control gold" id="listenButton" type="button">🎙 Tap to speak</button>
     <button class="control primary" id="sendButton" type="button">Send question</button>
     <button class="control" id="readAloud" type="button" disabled>Read response aloud</button>
     <button class="control" id="pauseSpeech" type="button" disabled>Pause / Resume</button>
@@ -146,7 +146,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
   </div>
   <audio id="cloudAudio" controls preload="none" style="display:none;width:100%;margin-top:14px" aria-label="Vedic Sahayak spoken response"></audio>
   <div class="messages" id="messages" aria-live="off" aria-label="Conversation"></div>
-  <p class="small" id="disclaimer">Voice input depends on browser support and microphone permission. Your microphone is not activated until you press Start listening.</p>
+  <p class="small" id="disclaimer">Tap the microphone to speak. Your microphone is only active while you are recording. You can also type your question.</p>
 </section>
 </div>
 <script>
@@ -184,7 +184,7 @@ backdrop.addEventListener('click',e=>{if(e.target===backdrop)closeDialog()});
 document.addEventListener('keydown',e=>{if(!backdrop.classList.contains('open'))return;if(e.key==='Escape'){closeDialog();return;}if(e.key==='Tab'){const els=dialog.querySelectorAll('button:not(:disabled),textarea,select');const first=els[0],last=els[els.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}});
 document.querySelectorAll('[data-question]').forEach(b=>b.addEventListener('click',()=>openDialog(b.dataset.question)));
 function addMessage(text,who){const el=document.createElement('div');el.className='msg '+who;const d=window.vedicconnectCopy||{};el.textContent=(who==='user'?(d.you||'You: '):(d.sahayak||'Vedic Sahayak: '))+text;messages.appendChild(el);return el;}
-function stopListening(){if(recognition&&isListening){try{recognition.stop()}catch(e){}}isListening=false;document.getElementById('listenButton').textContent=(window.vedicconnectCopy&&window.vedicconnectCopy.start)||'Start listening';}
+function stopListening(){if(recognition&&isListening){try{recognition.stop()}catch(e){}}isListening=false;document.getElementById('listenButton').textContent='🎙 Tap to speak';}
 function startListening(){
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
  if(!SR){setStatus('Voice input is not supported in this browser. Please type your question or try a supported browser.','error');return;}
@@ -193,7 +193,7 @@ function startListening(){
  recognition.onstart=()=>{isListening=true;document.getElementById('listenButton').textContent=(window.vedicconnectCopy&&window.vedicconnectCopy.stop)||'Stop listening';setStatus('Listening now. Speak your question.','listening')};
  recognition.onresult=e=>{let transcript='';for(let i=e.resultIndex;i<e.results.length;i++)transcript+=e.results[i][0].transcript;prompt.value=transcript;};
  recognition.onerror=e=>{isListening=false;document.getElementById('listenButton').textContent='Start listening';setStatus('Microphone or speech recognition issue: '+e.error+'. You can type your question instead.','error')};
- recognition.onend=()=>{isListening=false;document.getElementById('listenButton').textContent='Start listening';if(prompt.value.trim())setStatus('Voice captured. Review your message, then press Send question.');else setStatus('Listening ended. You can try again or type your question.')};
+ recognition.onend=()=>{isListening=false;document.getElementById('listenButton').textContent='🎙 Tap to speak';if(prompt.value.trim()){setStatus('Thank you. Vedic Sahayak is listening to your question…','listening');ask();}else setStatus('I did not catch that. Please tap the microphone and try again, or type your question.','error')};
  try{recognition.start()}catch(e){setStatus('Could not start voice input. Please try again or type your question.','error')}
 }
 document.getElementById('listenButton').addEventListener('click',startListening);
@@ -258,7 +258,8 @@ async function prepareCloudAudio(text,lang){
   const player=document.getElementById('cloudAudio');
   if(cloudAudioUrl)URL.revokeObjectURL(cloudAudioUrl);
   cloudAudioUrl=URL.createObjectURL(blob);player.src=cloudAudioUrl;player.style.display='block';player.load();
-  setStatus('Cloud audio is ready. Tap Play in the audio player below to hear Vedic Sahayak.','listening');
+  setStatus('Vedic Sahayak is speaking…','listening');
+  try{await player.play();}catch(playError){setStatus('Your answer is ready. Tap the audio button below to listen.','listening');player.setAttribute('controls','controls');player.focus();}
  }catch(err){setStatus(err.message+' Your written response is still available.','error')}
  finally{document.getElementById('readAloud').disabled=!lastReply;}
 }
@@ -287,8 +288,8 @@ async function ask(){
   addMessage(data.reply,'bot');document.getElementById('disclaimer').textContent=data.disclaimer||'';
   document.getElementById('readAloud').disabled=false;
   speechControls(false,false);
-  setStatus('Response ready. Choose Read response aloud to prepare cloud audio, then tap Play.');
-  // Spoken playback is user-initiated to avoid overlapping with assistive screen readers.
+  // Voice-first: automatically prepare and play the spoken answer. If autoplay is blocked, show the player as a simple fallback.
+  await prepareCloudAudio(lastReply,targetSpeechLanguage());
  }catch(err){addMessage('I could not reach the AI service: '+err.message,'bot');setStatus('The response could not be retrieved. Please try again.','error')}
  finally{document.getElementById('sendButton').disabled=false;document.getElementById('sendButton').focus();}
 }
