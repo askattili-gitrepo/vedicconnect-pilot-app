@@ -332,7 +332,7 @@ if(registrationForm){
     }
     throw new Error(readable);
    }
-   registrationStatus.className='small success';registrationStatus.textContent=(window.vedicconnectCopy&&window.vedicconnectCopy.registrationSuccess)||'Registration successful! Thank you for joining the VedicConnect founding community. Your application has been received and is now awaiting our team’s review.'+(typeof data.registration_ref==='string'?'\nYour confirmation reference: '+data.registration_ref+'\nPlease save this reference for future communication.':'');
+   registrationStatus.className='small success';registrationStatus.textContent=(window.vedicconnectCopy&&window.vedicconnectCopy.registrationSuccess)||'Registration successful! Thank you for joining the Dharma-Setu community. Your application has been received and is now awaiting our team’s review.'+(typeof data.registration_ref==='string'?'\nYour confirmation reference: '+data.registration_ref+'\nPlease save this reference for future communication.':'');
    registrationForm.reset();
   }catch(error){
    registrationStatus.className='small error';registrationStatus.textContent=(error&&typeof error.message==='string'&&error.message.trim())?error.message:'Registration could not be submitted. Please try again.';
