@@ -34,7 +34,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 .helper{color:var(--muted);font-size:14px;margin:10px 0}.status{padding:10px 12px;border-radius:10px;background:#eef2f6;color:#293b56;font-size:14px;margin:12px 0}
 .status[aria-live]{min-height:44px}.status.listening{background:#e4f2e9;color:#174a31}.status.error{background:#fff0e8;color:#743b1d}
 #prompt{width:100%;min-height:90px;border:1px solid #c9cdd4;border-radius:12px;padding:12px;resize:vertical;color:var(--ink)}
-.controls{display:flex;flex-wrap:wrap;gap:9px;margin-top:10px}.sahayak-modes{display:grid;grid-template-columns:1fr;gap:14px;margin:16px 0}.sahayak-mode{border:1px solid #d9dfe7;border-radius:16px;padding:16px;background:#fff}.sahayak-mode h3{margin:0 0 5px;color:var(--navy);font-size:19px}.sahayak-mode p{margin:5px 0 12px;color:var(--muted);font-size:14px}.voice-mode{background:#fbf5e9;border-color:#e7d2ad}.voice-start{width:100%;min-height:58px;font-size:18px}.conversation-toggle{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:14px;font-weight:650}.conversation-toggle input{width:22px;height:22px;accent-color:var(--navy)}.text-mode textarea{margin:4px 0 10px}@media(min-width:620px){.sahayak-modes{grid-template-columns:1fr 1fr}}.control{min-height:46px;padding:10px 15px;border-radius:12px;border:1px solid #c9ced6;background:#f2f4f7;color:var(--navy);font-weight:650}
+.controls{display:flex;flex-wrap:wrap;gap:9px;margin-top:10px}.mode-picker{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0 6px}.mode-choice{min-height:52px;font-size:17px}.mode-choice[aria-pressed="true"]{background:var(--navy);color:#fff;border-color:var(--navy)}.sahayak-mode[hidden]{display:none!important}.sahayak-modes{display:grid;grid-template-columns:1fr;gap:14px;margin:16px 0}.sahayak-mode{border:1px solid #d9dfe7;border-radius:16px;padding:16px;background:#fff}.sahayak-mode h3{margin:0 0 5px;color:var(--navy);font-size:19px}.sahayak-mode p{margin:5px 0 12px;color:var(--muted);font-size:14px}.voice-mode{background:#fbf5e9;border-color:#e7d2ad}.voice-start{width:100%;min-height:58px;font-size:18px}.conversation-toggle{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:14px;font-weight:650}.conversation-toggle input{width:22px;height:22px;accent-color:var(--navy)}.text-mode textarea{margin:4px 0 10px}@media(min-width:620px){.sahayak-modes{grid-template-columns:1fr 1fr}}.control{min-height:46px;padding:10px 15px;border-radius:12px;border:1px solid #c9ced6;background:#f2f4f7;color:var(--navy);font-weight:650}
 .control.primary{background:var(--navy);color:#fff;border-color:var(--navy)}.control.gold{background:var(--gold);color:#231b10;border-color:var(--gold)}
 .control:disabled{opacity:.55;cursor:not-allowed}.messages{margin-top:14px}.msg{white-space:pre-wrap;overflow-wrap:anywhere;padding:12px 14px;border-radius:14px;margin:9px 0}.msg.user{background:#e9eef5;margin-left:22px}.msg.bot{background:#f4f0e8;margin-right:18px}
 .welcome-card{background:#fbf5e9;border:1px solid #ead7b8;border-radius:14px;padding:14px;margin:12px 0}.welcome-card h3{margin:0 0 6px;color:var(--navy)}.welcome-card p{margin:5px 0}.welcome-muted{font-size:12px;color:var(--muted)}
@@ -135,15 +135,17 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
   <div class="small" id="voiceHelp" role="status" aria-live="polite">Checking voices available on this device…</div>
   <div class="controls"><button class="control" id="testVoice" type="button">Test selected voice</button></div>
   <div class="status" id="voiceStatus" role="status" aria-live="polite" aria-atomic="true">Tap the microphone and speak. Vedic Sahayak will answer aloud automatically.</div>
+  <div class="mode-picker" role="group" aria-label="Choose how to interact with Vedic Sahayak"><button class="control mode-choice" id="chooseVoiceMode" type="button" aria-pressed="false">🎙 Voice</button><button class="control mode-choice" id="chooseTextMode" type="button" aria-pressed="false">⌨️ Text</button></div>
+  <p class="small" id="modeHint">Choose Voice or Text to begin. You can switch at any time.</p>
   <div class="sahayak-modes">
-    <section class="sahayak-mode voice-mode" aria-labelledby="voiceModeTitle">
+    <section class="sahayak-mode voice-mode" id="voiceModePanel" aria-labelledby="voiceModeTitle" hidden aria-labelledby="voiceModeTitle">
       <h3 id="voiceModeTitle">🎙 Voice conversation</h3>
       <p>Speak naturally. Vedic Sahayak will answer aloud.</p>
       <button class="control gold voice-start" id="listenButton" type="button">Tap to speak</button>
       <label class="conversation-toggle"><input id="conversationMode" type="checkbox"> Keep conversation going — listen again after each answer</label>
       <p class="small">Your microphone is active only while listening. You can stop at any time.</p>
     </section>
-    <section class="sahayak-mode text-mode" aria-labelledby="textModeTitle">
+    <section class="sahayak-mode text-mode" id="textModePanel" aria-labelledby="textModeTitle" hidden>
       <h3 id="textModeTitle">⌨️ Text conversation</h3>
       <p>Prefer typing? Write your question here.</p>
       <label class="sr-only" for="prompt">Type your question</label>
@@ -151,7 +153,6 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
       <button class="control primary" id="sendButton" type="button">Send text question</button>
     </section>
   </div>
-  <div class="status" id="voiceStatus" role="status" aria-live="polite" aria-atomic="true">Choose Voice conversation or Text conversation to begin.</div>
   <audio id="cloudAudio" controls preload="none" style="display:none;width:100%;margin-top:14px" aria-label="Vedic Sahayak spoken response"></audio>
   <div class="messages" id="messages" aria-live="off" aria-label="Conversation"></div>
   <p class="small" id="disclaimer">Voice and text are separate, simple ways to talk with Vedic Sahayak. You can switch whenever you like.</p>
@@ -204,6 +205,18 @@ function startListening(){
  recognition.onend=()=>{isListening=false;document.getElementById('listenButton').textContent='🎙 Tap to speak';if(prompt.value.trim()){setStatus('Thank you. Vedic Sahayak is preparing your spoken answer…','listening');ask(true);}else setStatus('I did not catch that. Please tap the microphone and try again, or type your question.','error')};
  try{recognition.start()}catch(e){setStatus('Could not start voice input. Please try again or type your question.','error')}
 }
+function selectInteractionMode(mode){
+ const voice=mode==='voice';
+ document.getElementById('voiceModePanel').hidden=!voice;
+ document.getElementById('textModePanel').hidden=voice;
+ document.getElementById('chooseVoiceMode').setAttribute('aria-pressed',String(voice));
+ document.getElementById('chooseTextMode').setAttribute('aria-pressed',String(!voice));
+ document.getElementById('modeHint').textContent=voice?'Voice mode selected. Tap the microphone when you are ready to speak.':'Text mode selected. Type your question and press Send.';
+ if(!voice){document.getElementById('conversationMode').checked=false;stopListening();prompt.focus();}
+ else document.getElementById('listenButton').focus();
+}
+document.getElementById('chooseVoiceMode').addEventListener('click',()=>selectInteractionMode('voice'));
+document.getElementById('chooseTextMode').addEventListener('click',()=>selectInteractionMode('text'));
 document.getElementById('listenButton').addEventListener('click',startListening);
 function speechControls(speaking,paused){document.getElementById('pauseSpeech').disabled=!speaking;document.getElementById('pauseSpeech').textContent=paused?'Resume audio':'Pause audio';document.getElementById('stopSpeech').disabled=!speaking;}
 function refreshVoices(){
@@ -292,7 +305,7 @@ async function ask(fromVoice=false){
  document.getElementById('sendButton').disabled=true;
  try{
   const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:q,language:language.value})});
-  const data=await r.json();if(!r.ok)throw new Error(data.detail||'The AI service is unavailable.');
+  let data={};try{data=await r.json()}catch(parseError){throw new Error('The AI service returned an unreadable response (HTTP '+r.status+').')}if(!r.ok)throw new Error(data.detail||('The AI service returned HTTP '+r.status+'.'));
   lastReply=data.reply;lastReplyLang=targetSpeechLanguage();
   addMessage(data.reply,'bot');document.getElementById('disclaimer').textContent=data.disclaimer||'';
   document.getElementById('readAloud').disabled=false;
@@ -303,7 +316,7 @@ async function ask(fromVoice=false){
   }else{
    setStatus('Your text answer is ready. You can type another question or switch to Voice conversation.');
   }
- }catch(err){addMessage('I could not reach the AI service: '+err.message,'bot');setStatus('The response could not be retrieved. Please try again.','error')}
+ }catch(err){const detail=err&&err.message?err.message:'Network or service error';addMessage('I could not retrieve a response: '+detail,'bot');setStatus('I could not retrieve the response: '+detail+' Please check your connection and try again.','error')}
  finally{document.getElementById('sendButton').disabled=false;if(fromVoice)document.getElementById('listenButton').focus();else document.getElementById('prompt').focus();}
 }
 document.getElementById('sendButton').addEventListener('click',ask);
