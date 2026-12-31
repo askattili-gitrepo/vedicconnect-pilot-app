@@ -7,11 +7,11 @@
       title: 'Welcome! Let me show you around.',
       intro: 'I am Vedic Sahayak. I can guide you through Dharma-Setu, one simple step at a time.',
       steps: [
-        ['Talk to Vedic Sahayak', 'Tap this large button to ask a question. You can speak or type. You decide when to turn on the microphone.'],
-        ['Explore the three experiences', 'Choose For families for puja and ceremony guidance, For purohits to explore community services, or Listen and learn for stories and teachings.'],
-        ['Join the community', 'Use the registration section to request founding-community access. Your request is reviewed before membership is activated.'],
-        ['Choose how you want to use the app', 'You can use your keyboard, screen reader, device voice controls, or the buttons on screen. You can make text larger using your browser zoom.'],
-        ['Get help whenever you need it', 'Use the Need help? Guide button to see these steps again. You can also open Vedic Sahayak at any time.']
+        ['Talk to Vedic Sahayak', 'Tap this large button to ask a question. You can speak or type. You decide when to turn on the microphone.', '#openSahayak'],
+        ['Explore the three experiences', 'Choose For families for puja and ceremony guidance, For purohits to explore community services, or Listen and learn for stories and teachings.', '.cards'],
+        ['Join the community', 'Use the registration section to request founding-community access. Your request is reviewed before membership is activated.', '#foundingRegistration'],
+        ['Choose how you want to use the app', 'You can use your keyboard, screen reader, device voice controls, or the buttons on screen. You can make text larger using your browser zoom.', '#guideReplay'],
+        ['Get help whenever you need it', 'Use the Need help? Guide button to see these steps again. You can also open Vedic Sahayak at any time.', '#companionDock']
       ],
       next: 'Next', back: 'Back', start: 'Finish guide', skip: 'Skip guide', speak: 'Read this step aloud', close: 'Close guide',
       replay: 'Need help? Guide', step: 'Step', of: 'of',
@@ -21,7 +21,7 @@
       title: 'స్వాగతం! యాప్‌ను ఎలా ఉపయోగించాలో చూపిస్తాను.',
       intro: 'నేను వేదిక్ సహాయక్. ధర్మసేతును ఒక్కో సులభమైన దశలో పరిచయం చేస్తాను.',
       steps: [
-        ['వేదిక్ సహాయక్‌తో మాట్లాడండి', 'ప్రశ్న అడగడానికి ఈ పెద్ద బటన్‌ను నొక్కండి. మీరు మాట్లాడవచ్చు లేదా టైప్ చేయవచ్చు. మైక్రోఫోన్‌ను ఎప్పుడు ప్రారంభించాలో మీరే నిర్ణయిస్తారు.'],
+        ['వేదిక్ సహాయక్‌తో మాట్లాడండి', 'ప్రశ్న అడగడానికి ఈ పెద్ద బటన్‌ను నొక్కండి. మీరు మాట్లాడవచ్చు లేదా టైప్ చేయవచ్చు. మైక్రోఫోన్‌ను ఎప్పుడు ప్రారంభించాలో మీరే నిర్ణయిస్తారు.', '#openSahayak'],
         ['మూడు అనుభవాలను చూడండి', 'పూజలు, వేడుకల మార్గదర్శకత్వానికి కుటుంబాల కోసం; పురోహితుల సేవలు, సమాజ అనుసంధానానికి పురోహితుల కోసం; కథలు, బోధనలకు వినండి మరియు నేర్చుకోండి ఎంపిక చేయండి.'],
         ['సమాజంలో చేరండి', 'ప్రారంభ సభ్యత్వం కోసం నమోదు విభాగాన్ని ఉపయోగించండి. సభ్యత్వం ప్రారంభించే ముందు మీ అభ్యర్థన పరిశీలించబడుతుంది.'],
         ['మీకు అనుకూలమైన విధంగా ఉపయోగించండి', 'కీబోర్డ్, స్క్రీన్ రీడర్, పరికర వాయిస్ నియంత్రణలు లేదా తెరపై ఉన్న బటన్లను ఉపయోగించవచ్చు. బ్రౌజర్ జూమ్‌తో అక్షరాలను పెద్దగా చేసుకోవచ్చు.'],
@@ -44,7 +44,7 @@
       replay: 'मदद चाहिए? मार्गदर्शिका', step: 'चरण', of: 'में', finished: 'आप तैयार हैं। धर्मसेतु में आपका स्वागत है!'
     }
   };
-  let current = 0, lang = 'en', panel, title, body, counter, nextButton, backButton, speakButton;
+  let current = 0, lang = 'en', panel, title, body, counter, nextButton, backButton, speakButton, spotlight;
   function language() { return localStorage.getItem(languageKey) || 'en'; }
   function stopSpeech() { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); }
   function render() {
@@ -56,14 +56,26 @@
     const heading = document.createElement('h3'); heading.textContent = item[0]; body.append(heading);
     const detail = document.createElement('p'); detail.textContent = item[1]; body.append(detail);
     counter.textContent = d.step + ' ' + (current + 1) + ' ' + d.of + ' ' + d.steps.length;
+    highlight(item[2]);
     backButton.textContent = d.back; backButton.disabled = current === 0;
     nextButton.textContent = current === d.steps.length - 1 ? d.start : d.next;
     speakButton.textContent = d.speak;
     panel.querySelector('[data-guide-skip]').textContent = d.skip;
     panel.querySelector('[data-guide-close]').setAttribute('aria-label', d.close);
   }
+  function highlight(selector) {
+    const target = selector ? document.querySelector(selector) : null;
+    if (!spotlight || !target) { if (spotlight) spotlight.hidden = true; return; }
+    target.scrollIntoView({ behavior: 'auto', block: 'center' });
+    const rect = target.getBoundingClientRect();
+    spotlight.hidden = false;
+    spotlight.style.top = Math.max(6, rect.top - 7) + 'px';
+    spotlight.style.left = Math.max(6, rect.left - 7) + 'px';
+    spotlight.style.width = Math.min(window.innerWidth - 12, rect.width + 14) + 'px';
+    spotlight.style.height = Math.min(window.innerHeight - 12, rect.height + 14) + 'px';
+  }
   function finish() {
-    stopSpeech(); panel.hidden = true;
+    stopSpeech(); panel.hidden = true; if (spotlight) spotlight.hidden = true;
     localStorage.setItem(key, 'yes');
     document.getElementById('guideReplay').focus();
   }
@@ -73,12 +85,13 @@
   }
   function build() {
     const style = document.createElement('style');
-    style.textContent = '.guide-overlay{position:fixed;inset:0;z-index:80;background:#101827d9;display:grid;place-items:center;padding:16px}.guide-overlay[hidden]{display:none}.guide-panel{width:min(100%,620px);max-height:92vh;overflow:auto;background:#fffaf1;color:#252b36;border:2px solid #e0ad5c;border-radius:22px;padding:22px;box-shadow:0 20px 70px #0007}.guide-top{display:flex;justify-content:space-between;align-items:center;font-size:28px;color:#24334f}.guide-close{width:48px;height:48px;border-radius:50%;border:1px solid #c9cdd4;background:#fff;font-size:26px}.guide-panel h2{color:#24334f;font-size:clamp(22px,4vw,28px);margin:10px 0}.guide-body{font-size:18px;line-height:1.65}.guide-body h3{font-size:20px;margin:18px 0 5px}.guide-counter{color:#596273;font-weight:650}.guide-actions{display:flex;flex-wrap:wrap;gap:9px}.guide-actions button,.guide-replay{min-height:48px;padding:11px 15px;border:1px solid #aeb7c4;border-radius:12px;background:#fff;color:#24334f;font-weight:700}.guide-actions .guide-primary{background:#24334f;color:#fff;border-color:#24334f}.guide-actions button:focus-visible,.guide-close:focus-visible,.guide-replay:focus-visible{outline:3px solid #075fcc;outline-offset:3px}.guide-replay{position:fixed;left:12px;bottom:max(14px,env(safe-area-inset-bottom));z-index:16;box-shadow:0 4px 16px #17243b30;background:#fffaf1}@media(prefers-reduced-motion:reduce){.guide-overlay *{scroll-behavior:auto!important;animation:none!important;transition:none!important}}';
+    style.textContent = '.guide-spotlight{position:fixed;z-index:81;border:4px solid #e0ad5c;border-radius:16px;box-shadow:0 0 0 9999px #10182799,0 0 0 5px #fff;pointer-events:none}.guide-spotlight[hidden]{display:none}.guide-dharma-quote{padding:12px 14px;margin:8px 0 14px;border-left:4px solid #e0ad5c;background:#f4ecdc;border-radius:10px;display:grid;gap:3px}.guide-dharma-quote strong{font-size:20px;color:#24334f}.guide-dharma-quote span{font-size:14px;color:#51452f}.guide-overlay{position:fixed;inset:0;z-index:80;background:#101827d9;display:grid;place-items:center;padding:16px}.guide-overlay[hidden]{display:none}.guide-panel{width:min(100%,620px);max-height:92vh;overflow:auto;background:#fffaf1;color:#252b36;border:2px solid #e0ad5c;border-radius:22px;padding:22px;box-shadow:0 20px 70px #0007}.guide-top{display:flex;justify-content:space-between;align-items:center;font-size:28px;color:#24334f}.guide-close{width:48px;height:48px;border-radius:50%;border:1px solid #c9cdd4;background:#fff;font-size:26px}.guide-panel h2{color:#24334f;font-size:clamp(22px,4vw,28px);margin:10px 0}.guide-body{font-size:18px;line-height:1.65}.guide-body h3{font-size:20px;margin:18px 0 5px}.guide-counter{color:#596273;font-weight:650}.guide-actions{display:flex;flex-wrap:wrap;gap:9px}.guide-actions button,.guide-replay{min-height:48px;padding:11px 15px;border:1px solid #aeb7c4;border-radius:12px;background:#fff;color:#24334f;font-weight:700}.guide-actions .guide-primary{background:#24334f;color:#fff;border-color:#24334f}.guide-actions button:focus-visible,.guide-close:focus-visible,.guide-replay:focus-visible{outline:3px solid #075fcc;outline-offset:3px}.guide-replay{position:fixed;left:12px;bottom:max(14px,env(safe-area-inset-bottom));z-index:16;box-shadow:0 4px 16px #17243b30;background:#fffaf1}@media(prefers-reduced-motion:reduce){.guide-overlay *{scroll-behavior:auto!important;animation:none!important;transition:none!important}}';
     document.head.append(style);
     panel = document.createElement('section');
     panel.id = 'dharmasetuGuide'; panel.className = 'guide-overlay'; panel.hidden = true;
     panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-modal', 'true'); panel.setAttribute('aria-labelledby', 'guideTitle');
-    panel.innerHTML = '<div class="guide-panel"><div class="guide-top"><span aria-hidden="true">ॐ</span><button type="button" data-guide-close class="guide-close">×</button></div><h2 id="guideTitle"></h2><div class="guide-body" data-guide-body></div><p class="guide-counter" data-guide-counter aria-live="polite"></p><div class="guide-actions"><button type="button" data-guide-skip></button><button type="button" data-guide-back></button><button type="button" data-guide-speak></button><button type="button" data-guide-next class="guide-primary"></button></div></div>';
+    spotlight = document.createElement('div'); spotlight.className = 'guide-spotlight'; spotlight.hidden = true; spotlight.setAttribute('aria-hidden', 'true'); document.body.append(spotlight);
+    panel.innerHTML = '<div class="guide-panel"><div class="guide-dharma-quote"><strong>धर्मो रक्षति रक्षितः</strong><span>Dharma protects those who protect it.</span></div><div class="guide-top"><span aria-hidden="true">ॐ</span><button type="button" data-guide-close class="guide-close">×</button></div><h2 id="guideTitle"></h2><div class="guide-body" data-guide-body></div><p class="guide-counter" data-guide-counter aria-live="polite"></p><div class="guide-actions"><button type="button" data-guide-skip></button><button type="button" data-guide-back></button><button type="button" data-guide-speak></button><button type="button" data-guide-next class="guide-primary"></button></div></div>';
     document.body.append(panel);
     title = panel.querySelector('#guideTitle'); body = panel.querySelector('[data-guide-body]'); counter = panel.querySelector('[data-guide-counter]');
     nextButton = panel.querySelector('[data-guide-next]'); backButton = panel.querySelector('[data-guide-back]'); speakButton = panel.querySelector('[data-guide-speak]');
