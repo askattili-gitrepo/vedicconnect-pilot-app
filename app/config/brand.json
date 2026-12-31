@@ -6,7 +6,7 @@
     "description": "An AI-powered ecosystem for Sanatana Dharma.",
     "assistant_name": "Vedic Sahayak",
     "legacy_name": "VedicConnect",
-    "logo_path": "/static/images/vedicconnect-logo.webp",
+    "logo_path": "",
     "public_base_url": "",
     "support_email": ""
   },
